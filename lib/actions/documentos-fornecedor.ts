@@ -1,0 +1,119 @@
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
+import type { SupplierDocument } from '@/lib/types/projeto';
+
+const BUCKET = 'project-documents'; // mesmo bucket, subpasta /fornecedores
+
+const ALLOWED_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+];
+
+// Limite propositalmente abaixo do limite de 10MB usado nos outros
+// documentos do sistema: a Vercel recusa (erro 413) qualquer envio de
+// Server Action acima de ~4.5MB, então cada arquivo enviado aqui (um por
+// vez, mesmo em lote) precisa ficar com folga desse teto. Fotos já são
+// redimensionadas/comprimidas automaticamente antes de chegar aqui; para
+// PDF/Word não tem como comprimir no navegador, por isso o limite vale
+// para o arquivo já pronto para envio.
+const MAX_FILE_SIZE_MB = 4;
+
+export type SupplierDocumentFormState = {
+  error?: string;
+  message?: string;
+};
+
+export async function uploadSupplierDocument(
+  _prevState: SupplierDocumentFormState,
+  formData: FormData
+): Promise<SupplierDocumentFormState> {
+  const projectId = formData.get('project_id') as string;
+  const budgetItemId = (formData.get('budget_item_id') as string) || null;
+  const supplierName = (formData.get('supplier_name') as string)?.trim();
+  const supplierDocument = (formData.get('supplier_document') as string)?.trim() || null;
+  const docType = formData.get('doc_type') as string;
+  const notes = (formData.get('notes') as string) || null;
+  const file = formData.get('file') as File | null;
+
+  if (!projectId || !docType) {
+    return { error: 'Dados obrigatórios ausentes.' };
+  }
+  if (!supplierName) {
+    return { error: 'Informe o nome do fornecedor.' };
+  }
+  if (!file || file.size === 0) {
+    return { error: 'Selecione um arquivo.' };
+  }
+  if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+    return { error: `Arquivo muito grande. Limite de ${MAX_FILE_SIZE_MB}MB por arquivo.` };
+  }
+  if (!ALLOWED_TYPES.includes(file.type)) {
+    return { error: 'Tipo de arquivo não permitido. Use PDF, imagem (JPG/PNG/WEBP) ou Word.' };
+  }
+
+  const supabase = await createClient();
+
+  const uniqueId = crypto.randomUUID();
+  const safeFileName = file.name.replace(/[^\w.\-]+/g, '_');
+  const filePath = `${projectId}/fornecedores/${uniqueId}-${safeFileName}`;
+
+  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(filePath, file, {
+    contentType: file.type,
+    upsert: false,
+  });
+
+  if (uploadError) {
+    return { error: `Erro ao enviar o arquivo: ${uploadError.message}` };
+  }
+
+  const { error: dbError } = await supabase.from('supplier_documents').insert({
+    project_id: projectId,
+    budget_item_id: budgetItemId,
+    supplier_name: supplierName,
+    supplier_document: supplierDocument,
+    doc_type: docType,
+    file_name: file.name,
+    file_path: filePath,
+    notes,
+  });
+
+  if (dbError) {
+    await supabase.storage.from(BUCKET).remove([filePath]);
+    return { error: `Erro ao registrar o documento: ${dbError.message}` };
+  }
+
+  revalidatePath(`/projetos/${projectId}`);
+  return { message: 'Documento anexado com sucesso.' };
+}
+
+export async function getSupplierDocumentDownloadUrl(filePath: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(filePath, 60 * 5);
+  if (error) return null;
+  return data.signedUrl;
+}
+
+export async function deleteSupplierDocument(documentId: string, filePath: string, projectId: string) {
+  const supabase = await createClient();
+
+  const { error: storageError } = await supabase.storage.from(BUCKET).remove([filePath]);
+  if (storageError) {
+    return { error: `Erro ao remover arquivo: ${storageError.message}` };
+  }
+
+  const { error: dbError } = await supabase.from('supplier_documents').delete().eq('id', documentId);
+  if (dbError) {
+    return { error: `Erro ao remover registro: ${dbError.message}` };
+  }
+
+  revalidatePath(`/projetos/${projectId}`);
+  return { message: 'Documento removido.' };
+}
+
+export type { SupplierDocument };

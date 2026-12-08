@@ -1,0 +1,185 @@
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
+import type { ProjectPhoto, ProjectPhotoWithUrl } from '@/lib/types/projeto';
+
+const BUCKET = 'project-documents'; // mesmo bucket, subpasta /photos
+const MAX_FILE_SIZE_MB = 10;
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+export type PhotoFormState = {
+  error?: string;
+  message?: string;
+};
+
+export async function uploadProjectPhoto(
+  _prevState: PhotoFormState,
+  formData: FormData
+): Promise<PhotoFormState> {
+  const projectId = formData.get('project_id') as string;
+  const caption = (formData.get('caption') as string) || null;
+  const context = (formData.get('context') as string) || 'sem_contexto';
+  const file = formData.get('file') as File | null;
+
+  let budgetItemIds: string[] = [];
+  const itemsRaw = formData.get('budget_item_ids_json') as string | null;
+  if (itemsRaw) {
+    try {
+      budgetItemIds = JSON.parse(itemsRaw);
+    } catch {
+      return { error: 'Erro ao ler os itens selecionados. Tente novamente.' };
+    }
+  }
+
+  if (!projectId) return { error: 'Projeto não identificado.' };
+  if (!file || file.size === 0) return { error: 'Selecione uma foto.' };
+  if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+    return { error: `Foto muito grande. Limite de ${MAX_FILE_SIZE_MB}MB.` };
+  }
+  if (!ALLOWED_TYPES.includes(file.type)) {
+    return { error: 'Formato não permitido. Use JPG, PNG ou WEBP.' };
+  }
+
+  const supabase = await createClient();
+
+  const uniqueId = crypto.randomUUID();
+  const safeFileName = file.name.replace(/[^\w.\-]+/g, '_');
+  const filePath = `${projectId}/photos/${uniqueId}-${safeFileName}`;
+
+  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(filePath, file, {
+    contentType: file.type,
+    upsert: false,
+  });
+
+  if (uploadError) return { error: `Erro ao enviar foto: ${uploadError.message}` };
+
+  // Envia o arquivo UMA vez, e cria UMA linha só no banco — mesmo que a
+  // foto se refira a vários itens (ex: uma foto mostrando várias camas
+  // juntas), a lista de itens fica guardada como anotação na mesma
+  // linha, em vez de duplicar o registro da foto por item.
+  const { error: dbError } = await supabase.from('project_photos').insert({
+    project_id: projectId,
+    budget_item_ids: budgetItemIds,
+    file_path: filePath,
+    caption,
+    context,
+  });
+
+  if (dbError) {
+    await supabase.storage.from(BUCKET).remove([filePath]);
+    return { error: `Erro ao registrar foto: ${dbError.message}` };
+  }
+
+  revalidatePath(`/projetos/${projectId}`);
+  return { message: 'Foto anexada.' };
+}
+
+export async function updatePhotoRelatedItems(photoId: string, projectId: string, budgetItemIds: string[]) {
+  const supabase = await createClient();
+  const { error } = await supabase.from('project_photos').update({ budget_item_ids: budgetItemIds }).eq('id', photoId);
+
+  if (error) return { error: `Erro ao atualizar itens relacionados: ${error.message}` };
+
+  revalidatePath(`/projetos/${projectId}`);
+  return { message: 'Itens relacionados atualizados.' };
+}
+
+export async function deleteProjectPhoto(photoId: string, filePath: string, projectId: string) {
+  const supabase = await createClient();
+
+  const { error: storageError } = await supabase.storage.from(BUCKET).remove([filePath]);
+  if (storageError) return { error: `Erro ao remover arquivo: ${storageError.message}` };
+
+  const { error: dbError } = await supabase.from('project_photos').delete().eq('id', photoId);
+  if (dbError) return { error: `Erro ao remover registro: ${dbError.message}` };
+
+  revalidatePath(`/projetos/${projectId}`);
+  return { message: 'Foto removida.' };
+}
+
+// Resolve URLs assinadas (válidas por 10 min) para uma lista de fotos —
+// chamado no server component da página, antes de renderizar a galeria,
+// já que o bucket é privado e não tem URL pública direta.
+export async function resolvePhotoUrls(photos: ProjectPhoto[]): Promise<ProjectPhotoWithUrl[]> {
+  if (photos.length === 0) return [];
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrls(
+      photos.map((p) => p.file_path),
+      60 * 10
+    );
+
+  if (error || !data) {
+    return photos.map((p) => ({ ...p, url: null }));
+  }
+
+  return photos.map((p, i) => ({ ...p, url: data[i]?.signedUrl ?? null }));
+}
+
+// ---------------------------------------------------------------------
+// Download de várias fotos de uma vez
+// ---------------------------------------------------------------------
+export type PhotoDownloadEntry = { id: string; url: string; fileName: string };
+
+const CONTEXT_FILE_LABEL: Record<string, string> = {
+  antes: 'antes',
+  durante: 'durante',
+  depois: 'depois',
+};
+
+// Gera links novos (válidos por 5 minutos) só para as fotos marcadas, na
+// hora do download — não reaproveita os links da galeria, que expiram em
+// 10 minutos depois que a página abre e deixariam o download falhar se a
+// pessoa demorasse para marcar as fotos. Os caminhos dos arquivos são
+// buscados no banco a partir dos IDs (nunca vêm prontos do navegador),
+// e só de fotos do projeto informado.
+export async function getPhotoDownloadUrls(
+  projectId: string,
+  photoIds: string[]
+): Promise<{ error: string } | { entries: PhotoDownloadEntry[] }> {
+  if (!projectId || photoIds.length === 0) return { error: 'Selecione ao menos uma foto.' };
+  if (photoIds.length > 200) return { error: 'Selecione no máximo 200 fotos por vez.' };
+
+  const supabase = await createClient();
+
+  const { data: photos, error } = await supabase
+    .from('project_photos')
+    .select('id, file_path, context, uploaded_at')
+    .eq('project_id', projectId)
+    .in('id', photoIds)
+    .order('uploaded_at', { ascending: true });
+
+  if (error) return { error: `Erro ao buscar as fotos: ${error.message}` };
+  if (!photos || photos.length === 0) return { error: 'Nenhuma das fotos selecionadas foi encontrada.' };
+
+  const { data: signed, error: signError } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrls(
+      photos.map((p) => p.file_path as string),
+      60 * 5
+    );
+
+  if (signError || !signed) return { error: 'Não foi possível gerar os links de download. Tente novamente.' };
+
+  const entries: PhotoDownloadEntry[] = [];
+  photos.forEach((photo, i) => {
+    const url = signed[i]?.signedUrl;
+    if (!url) return;
+
+    // Nome original = nome do arquivo sem o código único que o sistema
+    // coloca na frente ao salvar. O número na frente mantém a ordem e
+    // evita nomes repetidos dentro do .zip.
+    const originalName = (photo.file_path as string).split('/').pop()!.replace(/^[0-9a-f-]{36}-/, '');
+    const contextLabel = CONTEXT_FILE_LABEL[photo.context as string];
+    const number = String(entries.length + 1).padStart(2, '0');
+    const fileName = `${number}_${contextLabel ? `${contextLabel}_` : ''}${originalName}`;
+
+    entries.push({ id: photo.id as string, url, fileName });
+  });
+
+  if (entries.length === 0) return { error: 'Não foi possível gerar os links de download. Tente novamente.' };
+  return { entries };
+}

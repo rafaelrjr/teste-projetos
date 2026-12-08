@@ -1,0 +1,72 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { LayoutDashboard, FolderKanban, Settings } from 'lucide-react';
+
+const NAV_ITEMS = [
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/projetos', label: 'Projetos', icon: FolderKanban },
+  { href: '/configuracoes', label: 'Configurações', icon: Settings },
+];
+
+export function Sidebar({
+  onSignOut,
+  companyName,
+  logoUrl,
+}: {
+  onSignOut: () => void;
+  companyName?: string;
+  logoUrl?: string | null;
+}) {
+  const pathname = usePathname();
+
+  return (
+    <aside className="hidden w-64 shrink-0 flex-col bg-sidebar p-4 md:flex">
+      <div className="mb-6 flex items-center gap-2.5 px-2">
+        {logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt="Logo" className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-1" />
+        ) : (
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand text-xs font-bold text-white">
+            {(companyName ?? 'SP').slice(0, 3).toUpperCase()}
+          </div>
+        )}
+        <div className="min-w-0">
+          <h1 className="truncate text-sm font-bold leading-tight text-white">{companyName ?? 'Sistema de Projetos'}</h1>
+          <p className="text-xs text-sidebar-muted">Sistema de Projetos</p>
+        </div>
+      </div>
+
+      <div className="mb-3 border-t border-sidebar-border" />
+
+      <nav className="space-y-1">
+        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+          const active = pathname === href || pathname.startsWith(href + '/');
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors ${
+                active
+                  ? 'bg-brand font-semibold text-white shadow-lg shadow-brand/30'
+                  : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-white'
+              }`}
+            >
+              <Icon size={18} />
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="mt-auto border-t border-sidebar-border px-2 pt-4">
+        <form action={onSignOut}>
+          <button type="submit" className="text-xs text-sidebar-muted hover:text-white">
+            → Sair
+          </button>
+        </form>
+      </div>
+    </aside>
+  );
+}

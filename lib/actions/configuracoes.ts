@@ -1,0 +1,196 @@
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { requireAdminContext } from '@/lib/auth/require-admin';
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+
+// ---------------------------------------------------------------------
+// Verificação de admin — toda action aqui exige isso antes de agir.
+// ---------------------------------------------------------------------
+// Verificação de admin + organização do admin (ver lib/auth/require-admin.ts).
+const requireAdmin = requireAdminContext;
+
+// ---------------------------------------------------------------------
+// Usuários
+// ---------------------------------------------------------------------
+export type UserFormState = {
+  errors?: Record<string, string[]>;
+  error?: string;
+  message?: string;
+};
+
+export async function listUsers() {
+  const { supabase } = await requireAdmin();
+  const { data, error } = await supabase.from('profiles').select('*').order('created_at');
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+const newUserSchema = z.object({
+  email: z.string().email('E-mail inválido'),
+  password: z.string().min(6, 'Senha precisa ter ao menos 6 caracteres'),
+  full_name: z.string().min(1, 'Nome é obrigatório'),
+  role: z.enum(['admin', 'gestor', 'colaborador']),
+});
+
+export async function createUserAccount(
+  _prevState: UserFormState,
+  formData: FormData
+): Promise<UserFormState> {
+  let organizationId: string;
+  try {
+    organizationId = (await requireAdmin()).organizationId;
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Não autorizado.' };
+  }
+
+  const raw = Object.fromEntries(formData.entries());
+  const parsed = newUserSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { errors: parsed.error.flatten().fieldErrors };
+  }
+
+  const admin = createAdminClient();
+
+  const { data: created, error: createError } = await admin.auth.admin.createUser({
+    email: parsed.data.email,
+    password: parsed.data.password,
+    email_confirm: true,
+  });
+
+  if (createError || !created.user) {
+    return { error: `Erro ao criar usuário: ${createError?.message ?? 'desconhecido'}` };
+  }
+
+  const { error: profileError } = await admin.from('profiles').insert({
+    id: created.user.id,
+    full_name: parsed.data.full_name,
+    role: parsed.data.role,
+    organization_id: organizationId,
+  });
+
+  if (profileError) {
+    // Usuário de auth foi criado mas o perfil falhou — remove o usuário
+    // de auth para não deixar uma conta "fantasma" sem perfil.
+    await admin.auth.admin.deleteUser(created.user.id);
+    return { error: `Erro ao salvar perfil: ${profileError.message}` };
+  }
+
+  revalidatePath('/configuracoes');
+  return { message: `Usuário ${parsed.data.email} criado com sucesso.` };
+}
+
+export async function updateUserRole(userId: string, role: 'admin' | 'gestor' | 'colaborador') {
+  let organizationId: string;
+  try {
+    organizationId = (await requireAdmin()).organizationId;
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Não autorizado.' };
+  }
+
+  // A chave de serviço ignora RLS: o filtro por organização é obrigatório aqui.
+  const admin = createAdminClient();
+  const { error } = await admin.from('profiles').update({ role }).eq('id', userId).eq('organization_id', organizationId);
+  if (error) return { error: `Erro ao atualizar papel: ${error.message}` };
+
+  revalidatePath('/configuracoes');
+  return { message: 'Papel atualizado.' };
+}
+
+export async function toggleUserActive(userId: string, active: boolean) {
+  let organizationId: string;
+  try {
+    organizationId = (await requireAdmin()).organizationId;
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Não autorizado.' };
+  }
+
+  const admin = createAdminClient();
+  const { error } = await admin.from('profiles').update({ active }).eq('id', userId).eq('organization_id', organizationId);
+  if (error) return { error: `Erro ao atualizar usuário: ${error.message}` };
+
+  revalidatePath('/configuracoes');
+  return { message: active ? 'Usuário reativado.' : 'Usuário desativado.' };
+}
+
+// ---------------------------------------------------------------------
+// Dados da instituição
+// ---------------------------------------------------------------------
+const orgSchema = z.object({
+  company_name: z.string().min(1, 'Nome é obrigatório'),
+  cnpj: z.string().optional(),
+  address: z.string().optional(),
+  phone: z.string().optional(),
+  email: z.string().optional(),
+  about: z.string().max(300, 'Use no máximo 300 caracteres').optional(),
+});
+
+export async function getOrganizationSettings() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('organization_settings').select('*').limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function updateOrganizationSettings(
+  _prevState: UserFormState,
+  formData: FormData
+): Promise<UserFormState> {
+  let userId: string;
+  let organizationId: string;
+  try {
+    const result = await requireAdmin();
+    userId = result.userId;
+    organizationId = result.organizationId;
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Não autorizado.' };
+  }
+
+  const raw = Object.fromEntries(formData.entries());
+  const parsed = orgSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { errors: parsed.error.flatten().fieldErrors };
+  }
+
+  const supabase = await createClient();
+  const logoFile = formData.get('logo') as File | null;
+  let logoPath: string | undefined;
+
+  if (logoFile && logoFile.size > 0) {
+    if (!logoFile.type.startsWith('image/')) {
+      return { error: 'A logo precisa ser uma imagem (PNG, JPG ou SVG).' };
+    }
+    const ext = logoFile.name.split('.').pop();
+    // Pasta própria da organização (a política de storage exige o ID dela como 1º nível).
+    logoPath = `${organizationId}/logo-${Date.now()}.${ext}`;
+    const { error: uploadError } = await supabase.storage
+      .from('organization-assets')
+      .upload(logoPath, logoFile, { upsert: true, contentType: logoFile.type });
+    if (uploadError) return { error: `Erro ao enviar a logo: ${uploadError.message}` };
+  }
+
+  const { data: existing } = await supabase.from('organization_settings').select('id').limit(1).maybeSingle();
+
+  const updatePayload = {
+    company_name: parsed.data.company_name,
+    cnpj: parsed.data.cnpj || null,
+    address: parsed.data.address || null,
+    phone: parsed.data.phone || null,
+    email: parsed.data.email || null,
+    about: parsed.data.about || null,
+    updated_by: userId,
+    ...(logoPath ? { logo_path: logoPath } : {}),
+  };
+
+  const { error } = existing
+    ? await supabase.from('organization_settings').update(updatePayload).eq('id', existing.id)
+    : await supabase.from('organization_settings').insert({ ...updatePayload, organization_id: organizationId });
+
+  if (error) return { error: `Erro ao salvar: ${error.message}` };
+
+  revalidatePath('/configuracoes');
+  revalidatePath('/', 'layout');
+  return { message: 'Dados da instituição atualizados.' };
+}

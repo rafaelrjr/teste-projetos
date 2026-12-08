@@ -1,0 +1,239 @@
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
+
+export type Pendency = {
+  id: string;
+  severity: 'urgente' | 'atencao' | 'info';
+  description: string;
+  projectCode?: string;
+  projectId: string;
+};
+
+const URGENT_DAYS = 15;
+const WARNING_DAYS = 30;
+
+function daysUntil(dateStr: string): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(dateStr + 'T00:00:00');
+  return Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+async function getDismissedKeys(supabase: Awaited<ReturnType<typeof createClient>>, projectId?: string): Promise<Set<string>> {
+  let query = supabase.from('dismissed_pendencies').select('project_id, pendency_key');
+  if (projectId) query = query.eq('project_id', projectId);
+  const { data } = await query;
+  return new Set((data ?? []).map((d) => `${d.project_id}:${d.pendency_key}`));
+}
+
+function filterDismissed(pendencies: Pendency[], dismissedKeys: Set<string>): Pendency[] {
+  return pendencies.filter((p) => !dismissedKeys.has(`${p.projectId}:${p.id}`));
+}
+
+// Checklist automático de UM projeto — calculado a partir do que já foi
+// cadastrado (itens, notas fiscais, fotos, contas), sem exigir marcação
+// manual. Não substitui os "requisitos do edital" (esses continuam sendo
+// cadastrados manualmente na Fase 1/4) — este checklist é sobre a
+// COMPROVAÇÃO da execução em si.
+export async function getProjectChecklist(projectId: string): Promise<Pendency[]> {
+  const supabase = await createClient();
+
+  const [{ data: project }, { data: budgetItems }, { data: invoices }, { data: photos }, { data: bankStatements }, { data: requirements }, dismissedKeys] =
+    await Promise.all([
+      supabase.from('projects').select('code, end_date, project_statuses(name)').eq('id', projectId).single(),
+      supabase.from('budget_items').select('id, item_name, quantity_executed').eq('project_id', projectId),
+      supabase.from('invoices').select('id, payment_status, supplier_name').eq('project_id', projectId),
+      supabase.from('project_photos').select('id, budget_item_ids').eq('project_id', projectId),
+      supabase.from('bank_statements').select('id').eq('project_id', projectId),
+      supabase.from('project_requirements').select('id, description, status').eq('project_id', projectId),
+      getDismissedKeys(supabase, projectId),
+    ]);
+
+  const pendencies: Pendency[] = [];
+  const statusName = (project?.project_statuses as unknown as { name: string } | null)?.name;
+  const isActive = statusName && !['Encerrado', 'Cancelado'].includes(statusName);
+
+  // Vigência do projeto
+  if (isActive && project?.end_date) {
+    const days = daysUntil(project.end_date);
+    if (days <= URGENT_DAYS) {
+      pendencies.push({
+        id: 'vigencia',
+        severity: 'urgente',
+        projectId,
+        description:
+          days < 0
+            ? `Vigência do projeto venceu há ${Math.abs(days)} dias`
+            : `Vigência do projeto vence em ${days} dias`,
+      });
+    } else if (days <= WARNING_DAYS) {
+      pendencies.push({
+        id: 'vigencia',
+        severity: 'atencao',
+        projectId,
+        description: `Vigência do projeto vence em ${days} dias`,
+      });
+    }
+  }
+
+  // Notas fiscais com pagamento pendente
+  for (const inv of invoices ?? []) {
+    if (inv.payment_status === 'pendente') {
+      pendencies.push({
+        id: `pag-${inv.id}`,
+        severity: 'atencao',
+        projectId,
+        description: `NF de ${inv.supplier_name} aguardando registro de pagamento`,
+      });
+    }
+  }
+
+  // Itens executados sem foto de comprovação
+  for (const item of budgetItems ?? []) {
+    if (item.quantity_executed > 0) {
+      const hasPhoto = (photos ?? []).some((p) => p.budget_item_ids?.includes(item.id));
+      if (!hasPhoto) {
+        pendencies.push({
+          id: `foto-${item.id}`,
+          severity: 'info',
+          projectId,
+          description: `Item "${item.item_name}" ainda sem foto de comprovação`,
+        });
+      }
+    }
+  }
+
+  // Nenhum extrato bancário anexado
+  if (isActive && (bankStatements ?? []).length === 0) {
+    pendencies.push({
+      id: 'extrato',
+      severity: 'info',
+      projectId,
+      description: 'Nenhum extrato bancário anexado para este projeto',
+    });
+  }
+
+  // Requisitos do edital marcados como pendentes
+  for (const req of requirements ?? []) {
+    if (req.status === 'pendente') {
+      pendencies.push({
+        id: `req-${req.id}`,
+        severity: 'atencao',
+        projectId,
+        description: req.description,
+      });
+    }
+  }
+
+  return filterDismissed(pendencies, dismissedKeys);
+}
+
+// Centro de pendências global — agrega os pontos mais urgentes de todos
+// os projetos ativos, para exibir no dashboard.
+export async function getGlobalPendencies(limit = 6): Promise<Pendency[]> {
+  const supabase = await createClient();
+
+  const [{ data: projects }, dismissedKeys] = await Promise.all([
+    supabase.from('projects').select('id, code, end_date, project_statuses(name)'),
+    getDismissedKeys(supabase),
+  ]);
+
+  const activeProjects = (projects ?? []).filter((p) => {
+    const statusName = (p.project_statuses as unknown as { name: string } | null)?.name;
+    return statusName && !['Encerrado', 'Cancelado'].includes(statusName);
+  });
+
+  const pendencies: Pendency[] = [];
+
+  for (const project of activeProjects) {
+    if (project.end_date) {
+      const days = daysUntil(project.end_date);
+      if (days <= URGENT_DAYS) {
+        pendencies.push({
+          id: `vigencia-${project.id}`,
+          severity: 'urgente',
+          projectId: project.id,
+          projectCode: project.code,
+          description:
+            days < 0
+              ? `Vigência venceu há ${Math.abs(days)} dias`
+              : `Vigência vence em ${days} dias`,
+        });
+      } else if (days <= WARNING_DAYS) {
+        pendencies.push({
+          id: `vigencia-${project.id}`,
+          severity: 'atencao',
+          projectId: project.id,
+          projectCode: project.code,
+          description: `Vigência vence em ${days} dias`,
+        });
+      }
+    }
+  }
+
+  const { data: pendingInvoices } = await supabase
+    .from('invoices')
+    .select('id, supplier_name, project_id, projects(code)')
+    .eq('payment_status', 'pendente');
+
+  for (const inv of pendingInvoices ?? []) {
+    pendencies.push({
+      id: `pag-${inv.id}`,
+      severity: 'atencao',
+      projectId: inv.project_id,
+      projectCode: (inv.projects as unknown as { code: string } | null)?.code,
+      description: `NF de ${inv.supplier_name} aguardando pagamento`,
+    });
+  }
+
+  // Ordena: urgente primeiro, depois atenção, depois informativo
+  const order = { urgente: 0, atencao: 1, info: 2 };
+  pendencies.sort((a, b) => order[a.severity] - order[b.severity]);
+
+  return filterDismissed(pendencies, dismissedKeys).slice(0, limit);
+}
+
+// ---------------------------------------------------------------------
+// Dispensar / restaurar avisos individuais
+// ---------------------------------------------------------------------
+export async function dismissPendency(projectId: string, pendencyKey: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { error } = await supabase
+    .from('dismissed_pendencies')
+    .upsert({ project_id: projectId, pendency_key: pendencyKey, dismissed_by: user?.id ?? null }, { onConflict: 'project_id,pendency_key' });
+
+  if (error) return { error: `Erro ao dispensar aviso: ${error.message}` };
+
+  revalidatePath(`/projetos/${projectId}`);
+  revalidatePath('/dashboard');
+  return { message: 'Aviso dispensado.' };
+}
+
+export async function listDismissedPendencies(projectId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('dismissed_pendencies')
+    .select('id, pendency_key, dismissed_at')
+    .eq('project_id', projectId)
+    .order('dismissed_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function restorePendency(dismissedId: string, projectId: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from('dismissed_pendencies').delete().eq('id', dismissedId);
+
+  if (error) return { error: `Erro ao restaurar aviso: ${error.message}` };
+
+  revalidatePath(`/projetos/${projectId}`);
+  revalidatePath('/dashboard');
+  return { message: 'Aviso restaurado — volta a aparecer se a condição ainda for válida.' };
+}
