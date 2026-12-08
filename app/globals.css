@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===== Ajustes para funcionar bem no Safari do iPhone/iOS ===== */
+
+/* O Safari do iPhone dá zoom automático em qualquer campo de formulário
+   com fonte menor que 16px ao tocar nele — é um comportamento do
+   navegador, não um bug nosso, mas deixa a experiência ruim (a tela
+   "pula" toda vez que se toca num campo). Forçamos 16px só em telas
+   pequenas (o !important é necessário porque as classes utilitárias do
+   Tailwind, como text-sm, são carregadas depois e teriam prioridade). */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Remove o "flash" cinza padrão do iOS ao tocar em botões/links — sem
+   isso, o app parece um site comum em vez de um aplicativo. */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Evita que o iOS aumente o tamanho do texto sozinho ao girar a tela. */
+html {
+  -webkit-text-size-adjust: 100%;
+}
