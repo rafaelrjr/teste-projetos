@@ -54,6 +54,7 @@ function sanitizeForDb(data: z.infer<typeof projectSchema>) {
 export type ProjectFormState = {
   errors?: Record<string, string[]>;
   message?: string;
+  projectId?: string; // preenchido quando o projeto é criado, para abrir a página dele
 };
 
 export async function createProject(
@@ -72,18 +73,27 @@ export async function createProject(
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { error } = await supabase.from('projects').insert({
-    ...sanitizeForDb(parsed.data),
-    created_by: user?.id ?? null,
-  });
+  const { data: created, error } = await supabase
+    .from('projects')
+    .insert({
+      ...sanitizeForDb(parsed.data),
+      created_by: user?.id ?? null,
+    })
+    .select('id')
+    .single();
 
-  if (error) {
-    return { message: `Erro ao criar projeto: ${error.message}` };
+  if (error || !created) {
+    const duplicate = error?.code === '23505';
+    return {
+      message: duplicate
+        ? 'Erro ao criar projeto: já existe um projeto com esse código interno. Escolha outro código.'
+        : `Erro ao criar projeto: ${error?.message ?? 'desconhecido'}`,
+    };
   }
 
   revalidatePath('/projetos');
   revalidatePath('/dashboard');
-  return { message: 'Projeto criado com sucesso.' };
+  return { message: 'Projeto criado com sucesso.', projectId: created.id };
 }
 
 export async function updateProject(

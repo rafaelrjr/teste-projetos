@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
+import { PRODUCT_NAME } from '@/lib/product';
 
 // Marca (nome + logo) da organização, resolvida ANTES do login — usada na tela
 // de login e no título da aba. Depois do login, o nome/logo vêm das
@@ -19,7 +20,7 @@ export type Branding = {
   logo_path: string | null;
 };
 
-export const PRODUCT_NAME = 'Sistema de Projetos';
+export { PRODUCT_NAME };
 
 export const getTenantBranding = cache(async (): Promise<Branding | null> => {
   try {

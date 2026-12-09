@@ -182,6 +182,8 @@ export async function updateOrganizationSettings(
     about: parsed.data.about || null,
     updated_by: userId,
     ...(logoPath ? { logo_path: logoPath } : {}),
+    // O assistente de configuração inicial envia este campo ao concluir.
+    ...(formData.get('complete_onboarding') === '1' ? { onboarding_completed_at: new Date().toISOString() } : {}),
   };
 
   const { error } = existing
