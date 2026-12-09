@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { PRODUCT_NAME } from '@/lib/product';
 
 export function LoginForm({
   companyName,
@@ -66,7 +67,7 @@ export function LoginForm({
             </div>
           )}
           <h1 className="text-lg font-semibold text-gray-900">{companyName}</h1>
-          <p className="text-sm text-gray-500">Sistema de Projetos</p>
+          <p className="text-sm text-gray-500">{PRODUCT_NAME}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

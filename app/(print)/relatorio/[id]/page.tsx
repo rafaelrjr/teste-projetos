@@ -10,6 +10,7 @@ import { AttachmentViewer } from '@/components/relatorio/attachment-viewer';
 import { notFound } from 'next/navigation';
 import { getVocabulary } from '@/lib/actions/vocabulario';
 import { vocabLabels } from '@/lib/vocabulary';
+import { PRODUCT_NAME } from '@/lib/product';
 import type {
   BudgetItem,
   Invoice,
@@ -506,7 +507,7 @@ export default async function RelatorioPage({
         )}
 
         <footer className="mt-10 border-t border-gray-200 pt-4 text-xs text-gray-400">
-          Relatório gerado automaticamente pelo Sistema de Projetos — {orgSettings?.company_name ?? 'Instituição'}. Revise as
+          Relatório gerado automaticamente pelo {PRODUCT_NAME} — {orgSettings?.company_name ?? 'Instituição'}. Revise as
           informações antes de anexar à prestação de contas oficial.
         </footer>
       </div>

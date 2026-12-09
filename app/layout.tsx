@@ -34,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const companyName = settings?.company_name ?? PRODUCT_NAME;
 
   return {
-    title: settings ? `Projetos - ${companyName}` : PRODUCT_NAME,
+    title: settings ? `${companyName} · ${PRODUCT_NAME}` : PRODUCT_NAME,
     description: 'Elaboração, acompanhamento, execução e prestação de contas de projetos.',
     icons: logoUrl ? { icon: logoUrl } : undefined,
   };

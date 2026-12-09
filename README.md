@@ -1,4 +1,4 @@
-# Sistema de Projetos
+# Peo Projetos
 
 Elaboração, acompanhamento, execução e prestação de contas de projetos
 (emendas parlamentares, termos de fomento/colaboração, parcerias privadas)
@@ -21,7 +21,7 @@ Next.js (App Router) + TypeScript + Tailwind + shadcn/ui (a integrar) + Supabase
 2. Crie um projeto no [Supabase](https://supabase.com) (plano free serve para começar).
 
 3. Aplique as migrations no seu projeto Supabase, **na ordem dos nomes dos
-   arquivos** (todas começam com data — de `20260823` até `20261204`):
+   arquivos** (todas começam com data — de `20260823` até `20261204`; a última, `..010000_grants.sql`, libera o acesso das tabelas à API do Supabase — sem ela, projetos novos dão "permission denied for table"):
    - Pelo SQL Editor do painel: abra cada arquivo dentro de
      `supabase/migrations/`, um de cada vez, cole o conteúdo e clique em
      "Run". A última, `20261204000000_multi_tenant.sql`, transforma o sistema em

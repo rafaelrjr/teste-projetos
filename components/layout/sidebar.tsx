@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LayoutDashboard, FolderKanban, Settings } from 'lucide-react';
+import { PRODUCT_NAME } from '@/lib/product';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -33,8 +34,8 @@ export function Sidebar({
           </div>
         )}
         <div className="min-w-0">
-          <h1 className="truncate text-sm font-bold leading-tight text-white">{companyName ?? 'Sistema de Projetos'}</h1>
-          <p className="text-xs text-sidebar-muted">Sistema de Projetos</p>
+          <h1 className="truncate text-sm font-bold leading-tight text-white">{companyName ?? PRODUCT_NAME}</h1>
+          <p className="text-xs text-sidebar-muted">{PRODUCT_NAME}</p>
         </div>
       </div>
 
