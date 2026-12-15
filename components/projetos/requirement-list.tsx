@@ -6,9 +6,9 @@ import { updateRequirementStatus, deleteRequirement } from '@/lib/actions/requis
 import type { ProjectRequirement } from '@/lib/types/projeto';
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string }> = {
-  atendido: { label: '🟢 Atendido', bg: 'bg-status-ok/10', text: 'text-status-ok' },
-  pendente: { label: '🔴 Pendente', bg: 'bg-status-danger/10', text: 'text-status-danger' },
-  nao_aplicavel: { label: '⚪ Não aplicável', bg: 'bg-gray-100', text: 'text-gray-500' },
+  atendido: { label: 'Atendido', bg: 'bg-status-ok/10', text: 'text-status-ok' },
+  pendente: { label: 'Pendente', bg: 'bg-status-danger/10', text: 'text-status-danger' },
+  nao_aplicavel: { label: 'Não aplicável', bg: 'bg-gray-100', text: 'text-gray-500' },
 };
 
 const STATUS_CYCLE: Record<string, 'atendido' | 'pendente' | 'nao_aplicavel'> = {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Sparkles, Check, X, Loader2 } from 'lucide-react';
+import { FileSearch, Check, X, Loader2 } from 'lucide-react';
 import { analyzeDocumentWithAI, saveSelectedRequirements, type RequirementCandidate } from '@/lib/actions/ia';
 import type { ProjectDocument } from '@/lib/types/projeto';
 
@@ -95,7 +95,7 @@ export function AIAnalysisPanel({
           disabled={isPending}
           className="flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-dark disabled:opacity-50"
         >
-          {isPending ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+          {isPending ? <Loader2 size={14} className="animate-spin" /> : <FileSearch size={14} />}
           Analisar com IA
         </button>
       </div>

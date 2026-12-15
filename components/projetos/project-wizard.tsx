@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Sparkles, LifeBuoy, FileText } from 'lucide-react';
+import { Plus, FileSearch, LifeBuoy, FileText } from 'lucide-react';
 import { createProject } from '@/lib/actions/projetos';
 import { WizardModal, HelpField } from '@/components/ui/wizard-modal';
 import { CurrencyInput } from '@/components/ui/currency-input';
@@ -57,7 +57,7 @@ export function NewProjectLauncher({
         href="/projetos/gerar"
         className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
       >
-        <Sparkles size={16} />
+        <FileSearch size={16} />
         Gerar com IA
       </Link>
       <button

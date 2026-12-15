@@ -2,7 +2,7 @@
 
 import { useState, useRef, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Sparkles, Loader2, AlertTriangle, Check, Plus, X, FileText } from 'lucide-react';
+import { FileSearch, Loader2, AlertTriangle, Check, Plus, X, FileText } from 'lucide-react';
 import {
   generateProjectDraft,
   createProjectFromDraft,
@@ -260,7 +260,7 @@ export function ProjectGeneratorForm({ categoryLabels }: { categoryLabels: Recor
         disabled={isPending}
         className="flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark disabled:opacity-50"
       >
-        {isPending ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+        {isPending ? <Loader2 size={15} className="animate-spin" /> : <FileSearch size={15} />}
         {isPending ? 'Gerando rascunho...' : 'Gerar rascunho com IA'}
       </button>
     </form>

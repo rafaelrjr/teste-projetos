@@ -150,7 +150,7 @@ export function InvoiceList({
                       : 'bg-status-danger/10 text-status-danger'
                   }`}
                 >
-                  {invoice.payment_status === 'pago' ? '🟢 Pago' : '🔴 Pendente'}
+                  {invoice.payment_status === 'pago' ? 'Pago' : 'Pendente'}
                 </span>
 
                 <button

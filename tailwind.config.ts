@@ -30,12 +30,6 @@ const config: Config = {
           'info-50': '#EAF1FE',
         },
       },
-      backgroundImage: {
-        'gradient-blue': 'linear-gradient(135deg, #4F8EF7, #2F6FE0)',
-        'gradient-green': 'linear-gradient(135deg, #24C58C, #0F9E6C)',
-        'gradient-navy': 'linear-gradient(135deg, #1F2A44, #111A2E)',
-        'gradient-amber': 'linear-gradient(135deg, #F7B84F, #E29A1F)',
-      },
     },
   },
   plugins: [],

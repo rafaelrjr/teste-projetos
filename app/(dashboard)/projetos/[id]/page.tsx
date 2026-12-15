@@ -20,6 +20,9 @@ import { BankStatementsSection } from '@/components/projetos/bank-statements-sec
 import { PendencyList } from '@/components/projetos/pendency-list';
 import { DismissedPendencies } from '@/components/projetos/dismissed-pendencies';
 import { ProjectTimeline } from '@/components/projetos/project-timeline';
+import { ProjectTabs, type ProjectTab } from '@/components/projetos/project-tabs';
+import { ProjectHistoryButton } from '@/components/projetos/project-history-button';
+import { Section } from '@/components/projetos/section';
 import { AIAnalysisPanel } from '@/components/projetos/ai-analysis-panel';
 import { RequirementForm } from '@/components/projetos/requirement-form';
 import { DeleteProjectButton } from '@/components/projetos/delete-project-button';
@@ -76,11 +79,179 @@ export default async function ProjetoDetalhePage({
   );
   const totalExecuted = budgetItems.reduce((sum, item) => sum + item.total_value_executed, 0);
 
+  const executedPct = project.approved_value > 0 ? Math.min(100, Math.round((totalExecuted / project.approved_value) * 100)) : 0;
+  const checklistOf = (prefix: string) => checklist.filter((c) => c.id.startsWith(prefix)).length;
+
+  const tabs: ProjectTab[] = [
+    {
+      id: 'resumo',
+      label: 'Resumo',
+      alert: checklist.length,
+      content: (
+        <>
+          <section className="grid grid-cols-2 divide-gray-200 overflow-hidden rounded-lg border border-gray-200 bg-white md:grid-cols-4 md:divide-x">
+            {[
+              ['Aprovado', formatCurrency(project.approved_value)],
+              ['Orçado nos itens', formatCurrency(totalPlanned)],
+              ['Executado', formatCurrency(totalExecuted)],
+              ['Saldo', formatCurrency(project.approved_value - totalExecuted)],
+            ].map(([label, value], i) => (
+              <div key={label} className={`p-4 ${i >= 2 ? 'border-t border-gray-200 md:border-t-0' : ''} ${i % 2 === 1 ? 'border-l border-gray-200 md:border-l-0' : ''}`}>
+                <p className="text-xs text-gray-500">{label}</p>
+                <p className="mt-1 text-lg font-semibold tabular-nums text-gray-900">{value}</p>
+              </div>
+            ))}
+            <div className="col-span-2 border-t border-gray-200 px-4 py-3 md:col-span-4">
+              <div className="flex items-center justify-between text-xs text-gray-500">
+                <span>Executado em relação ao aprovado</span>
+                <span className="tabular-nums">{executedPct}%</span>
+              </div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100">
+                <div className="h-full rounded-full bg-brand" style={{ width: `${executedPct}%` }} />
+              </div>
+            </div>
+          </section>
+
+          <Section title="O que falta neste projeto" description="Os avisos somem sozinhos quando a ação é feita.">
+            <PendencyList pendencies={checklist} dismissible />
+            <DismissedPendencies dismissed={dismissedPendencies} budgetItems={budgetItems} projectId={project.id} />
+          </Section>
+
+          {project.ai_draft && (
+            <section>
+              <details className="rounded-lg border border-gray-200 bg-white p-4">
+                <summary className="cursor-pointer text-sm font-semibold text-gray-900">Rascunho gerado pela IA (abrir para revisar)</summary>
+                <div className="mt-3 whitespace-pre-line rounded-md bg-gray-50 p-4 text-sm text-gray-700">{project.ai_draft}</div>
+                {Array.isArray(project.ai_draft_warnings) && project.ai_draft_warnings.length > 0 && (
+                  <div className="mt-3 rounded-md bg-status-warn-50 p-3 text-sm text-gray-700">
+                    <p className="mb-1 font-medium text-gray-900">Inconsistências apontadas na geração:</p>
+                    {(project.ai_draft_warnings as string[]).map((w, i) => (
+                      <p key={i}>• {w}</p>
+                    ))}
+                  </div>
+                )}
+              </details>
+            </section>
+          )}
+        </>
+      ),
+    },
+    {
+      id: 'orcamento',
+      label: 'Orçamento',
+      count: budgetItems.length,
+      content: (
+        <Section
+          title="Itens do orçamento"
+          description="O que estava previsto e quanto já foi executado. A execução vem das notas fiscais."
+          action={<BudgetItemForm projectId={project.id} categoryOptions={vocabOptions(vocab, 'budget_category')} />}
+        >
+          <BudgetItemList
+            items={budgetItems}
+            projectId={project.id}
+            categoryLabels={vocabLabels(vocab, 'budget_category')}
+            categoryOptions={vocabOptions(vocab, 'budget_category')}
+          />
+        </Section>
+      ),
+    },
+    {
+      id: 'notas',
+      label: 'Notas e fornecedores',
+      count: invoices.length,
+      alert: checklistOf('pag-'),
+      content: (
+        <>
+          <Section
+            title="Notas fiscais e pagamentos"
+            description="Cadastre a nota, vincule os itens comprados e registre o pagamento."
+            action={<InvoiceForm projectId={project.id} budgetItems={budgetItems} />}
+          >
+            <InvoiceList invoices={invoices} budgetItems={budgetItems} projectId={project.id} />
+            <div className="mt-3">
+              <ReceiptDeclarationForm
+                projectId={project.id}
+                termNumber={project.term_number}
+                invoices={invoices}
+                budgetItems={budgetItems}
+              />
+            </div>
+          </Section>
+
+          <Section title="Documentos de fornecedores" description="Orçamentos, certidões (CNDs) e documentos de regularidade.">
+            <div className="mb-4">
+              <SupplierDocumentUploadForm
+                projectId={project.id}
+                budgetItems={budgetItems}
+                typeOptions={vocabOptions(vocab, 'supplier_document_type')}
+              />
+            </div>
+            <SupplierDocumentList
+              documents={supplierDocuments}
+              budgetItems={budgetItems}
+              projectId={project.id}
+              typeLabels={vocabLabels(vocab, 'supplier_document_type')}
+            />
+          </Section>
+        </>
+      ),
+    },
+    {
+      id: 'comprovacao',
+      label: 'Fotos e extratos',
+      count: photos.length + bankStatements.length,
+      alert: checklistOf('foto-') + checklistOf('extrato'),
+      content: (
+        <>
+          <Section
+            title="Fotos de comprovação"
+            description="Mostram que o item foi recebido e está em uso."
+            action={<PhotoUploadForm projectId={project.id} budgetItems={budgetItems} />}
+          >
+            <PhotoGallery photos={photos} budgetItems={budgetItems} projectId={project.id} projectCode={project.code} />
+          </Section>
+
+          <Section title="Extratos bancários" description="Contas do projeto e o extrato de cada período.">
+            <BankStatementsSection statements={bankStatements} projectId={project.id} />
+          </Section>
+        </>
+      ),
+    },
+    {
+      id: 'documentos',
+      label: 'Documentos e regras',
+      count: documents.length + requirements.length,
+      alert: checklistOf('req-'),
+      content: (
+        <>
+          <Section title="Documentos do projeto" description="Edital, termo, plano de trabalho e outros documentos que dão base ao projeto.">
+            <div className="mb-4">
+              <DocumentUploadForm projectId={project.id} typeOptions={vocabOptions(vocab, 'document_type')} />
+            </div>
+            <DocumentList documents={documents} projectId={project.id} typeLabels={vocabLabels(vocab, 'document_type')} />
+          </Section>
+
+          <Section
+            title="Regras e requisitos"
+            description="O que o edital ou o termo exige. Marque como atendido conforme for cumprindo."
+            action={<RequirementForm projectId={project.id} />}
+          >
+            <RequirementList requirements={requirements} projectId={project.id} />
+          </Section>
+
+          <Section title="Ler documento com IA" description="A IA sugere regras a partir de um PDF anexado. Você revisa antes de salvar.">
+            <AIAnalysisPanel projectId={project.id} documents={documents} />
+          </Section>
+        </>
+      ),
+    },
+  ];
+
   return (
-    <div className="max-w-4xl space-y-8">
+    <div className="max-w-5xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="mb-1 flex items-center gap-3">
+        <div className="min-w-0">
+          <div className="mb-1 flex flex-wrap items-center gap-3">
             <h1 className="text-xl font-semibold text-gray-900">
               {project.code} — {project.title}
             </h1>
@@ -122,161 +293,14 @@ export default async function ProjetoDetalhePage({
             <FileText size={14} />
             Relatório completo
           </Link>
+          <ProjectHistoryButton>
+            <ProjectTimeline events={timeline} />
+          </ProjectHistoryButton>
           <DeleteProjectButton projectId={project.id} projectCode={project.code} />
         </div>
       </div>
 
-      {/* Rascunho gerado por IA (se o projeto nasceu do gerador) */}
-      {project.ai_draft && (
-        <section>
-          <details className="rounded-2xl border border-brand/20 bg-brand-50 p-4">
-            <summary className="cursor-pointer text-sm font-semibold text-gray-900">
-              📝 Rascunho gerado por IA — clique para revisar
-            </summary>
-            <div className="mt-3 whitespace-pre-line rounded-lg bg-white p-4 text-sm text-gray-700">
-              {project.ai_draft}
-            </div>
-            {Array.isArray(project.ai_draft_warnings) && project.ai_draft_warnings.length > 0 && (
-              <div className="mt-3 rounded-lg bg-status-warn/10 p-3 text-sm text-gray-700">
-                <p className="mb-1 font-medium text-status-warn">Inconsistências apontadas na geração:</p>
-                {(project.ai_draft_warnings as string[]).map((w, i) => (
-                  <p key={i}>• {w}</p>
-                ))}
-              </div>
-            )}
-          </details>
-        </section>
-      )}
-
-      {/* Checklist automático de pendências */}
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-gray-900">O que falta neste projeto</h2>
-        <PendencyList pendencies={checklist} dismissible />
-        <DismissedPendencies dismissed={dismissedPendencies} budgetItems={budgetItems} projectId={project.id} />
-      </section>
-
-      {/* Resumo financeiro */}
-      <section className="grid grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-gray-200 bg-white p-4">
-          <p className="text-xs uppercase text-gray-500">Aprovado</p>
-          <p className="mt-1 text-lg font-semibold">{formatCurrency(project.approved_value)}</p>
-        </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-4">
-          <p className="text-xs uppercase text-gray-500">Orçado (itens)</p>
-          <p className="mt-1 text-lg font-semibold">{formatCurrency(totalPlanned)}</p>
-        </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-4">
-          <p className="text-xs uppercase text-gray-500">Executado</p>
-          <p className="mt-1 text-lg font-semibold">{formatCurrency(totalExecuted)}</p>
-        </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-4">
-          <p className="text-xs uppercase text-gray-500">Saldo</p>
-          <p className="mt-1 text-lg font-semibold">
-            {formatCurrency(project.approved_value - totalExecuted)}
-          </p>
-        </div>
-      </section>
-
-      {/* Itens de orçamento */}
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-gray-900">
-            Itens do orçamento — previsto x executado
-          </h2>
-          <BudgetItemForm projectId={project.id} categoryOptions={vocabOptions(vocab, 'budget_category')} />
-        </div>
-        <BudgetItemList
-          items={budgetItems}
-          projectId={project.id}
-          categoryLabels={vocabLabels(vocab, 'budget_category')}
-          categoryOptions={vocabOptions(vocab, 'budget_category')}
-        />
-      </section>
-
-      {/* Notas fiscais e pagamentos */}
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-gray-900">Notas fiscais e pagamentos</h2>
-          <InvoiceForm projectId={project.id} budgetItems={budgetItems} />
-        </div>
-        <InvoiceList invoices={invoices} budgetItems={budgetItems} projectId={project.id} />
-
-        <div className="mt-3">
-          <ReceiptDeclarationForm
-            projectId={project.id}
-            termNumber={project.term_number}
-            invoices={invoices}
-            budgetItems={budgetItems}
-          />
-        </div>
-      </section>
-
-      {/* Documentação de fornecedores: orçamentos, CNDs e outros */}
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-gray-900">
-          Documentação de fornecedores — orçamentos, CNDs e regularidade
-        </h2>
-        <div className="mb-4">
-          <SupplierDocumentUploadForm
-            projectId={project.id}
-            budgetItems={budgetItems}
-            typeOptions={vocabOptions(vocab, 'supplier_document_type')}
-          />
-        </div>
-        <SupplierDocumentList
-          documents={supplierDocuments}
-          budgetItems={budgetItems}
-          projectId={project.id}
-          typeLabels={vocabLabels(vocab, 'supplier_document_type')}
-        />
-      </section>
-
-      {/* Fotos de comprovação */}
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-gray-900">Fotos de comprovação</h2>
-          <PhotoUploadForm projectId={project.id} budgetItems={budgetItems} />
-        </div>
-        <PhotoGallery photos={photos} budgetItems={budgetItems} projectId={project.id} projectCode={project.code} />
-      </section>
-
-      {/* Extratos bancários */}
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-gray-900">Extratos bancários</h2>
-        <BankStatementsSection statements={bankStatements} projectId={project.id} />
-      </section>
-
-      {/* Requisitos / conformidade */}
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-gray-900">Regras e requisitos do projeto</h2>
-          <RequirementForm projectId={project.id} />
-        </div>
-        <RequirementList requirements={requirements} projectId={project.id} />
-      </section>
-
-      {/* Análise por IA */}
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-gray-900">Análise por IA (Fase 4)</h2>
-        <AIAnalysisPanel projectId={project.id} documents={documents} />
-      </section>
-
-      {/* Documentos-base */}
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-gray-900">Documentos-base</h2>
-        <div className="mb-4">
-          <DocumentUploadForm projectId={project.id} typeOptions={vocabOptions(vocab, 'document_type')} />
-        </div>
-        <DocumentList documents={documents} projectId={project.id} typeLabels={vocabLabels(vocab, 'document_type')} />
-      </section>
-
-      {/* Timeline do projeto */}
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-gray-900">Linha do tempo</h2>
-        <div className="rounded-2xl border border-gray-200 bg-white p-5">
-          <ProjectTimeline events={timeline} />
-        </div>
-      </section>
+      <ProjectTabs tabs={tabs} />
     </div>
   );
 }

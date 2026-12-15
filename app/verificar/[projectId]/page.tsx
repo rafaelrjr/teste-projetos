@@ -379,7 +379,7 @@ export default async function VerificarProjetoPage({
                     {req.source_reference && <p className="mt-0.5 text-xs text-gray-400">Fonte: {req.source_reference}</p>}
                   </div>
                   <span className="whitespace-nowrap text-xs font-medium">
-                    {req.status === 'atendido' ? '🟢 Atendido' : req.status === 'nao_aplicavel' ? '⚪ N/A' : '🔴 Pendente'}
+                    {req.status === 'atendido' ? 'Atendido' : req.status === 'nao_aplicavel' ? 'N/A' : 'Pendente'}
                   </span>
                 </div>
               ))}

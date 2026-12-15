@@ -5,15 +5,17 @@ import { useState, useEffect, useTransition } from 'react';
 import { X } from 'lucide-react';
 import { dismissPendency, type Pendency } from '@/lib/actions/pendencias';
 
+// Lista simples, sem caixas coloridas: a faixa à esquerda e a palavra à direita
+// indicam a gravidade, e o texto fica sempre legível.
 const SEVERITY_CONFIG = {
-  urgente: { label: 'Urgente', bg: 'bg-status-danger/10', text: 'text-status-danger' },
-  atencao: { label: 'Atenção', bg: 'bg-status-warn/10', text: 'text-status-warn' },
-  info: { label: 'Informativo', bg: 'bg-status-info/10', text: 'text-status-info' },
+  urgente: { label: 'Urgente', bar: 'bg-status-danger', text: 'text-status-danger' },
+  atencao: { label: 'Atenção', bar: 'bg-status-warn', text: 'text-status-warn' },
+  info: { label: 'Informativo', bar: 'bg-gray-300', text: 'text-gray-500' },
 } as const;
 
 export function PendencyList({
   pendencies,
-  emptyMessage = 'Nenhuma pendência encontrada. Tudo em dia! 🎉',
+  emptyMessage = 'Nenhuma pendência no momento.',
   showProjectCode = false,
   dismissible = false,
 }: {
@@ -38,18 +40,19 @@ export function PendencyList({
   }
 
   if (items.length === 0) {
-    return <p className="text-sm text-gray-400">{emptyMessage}</p>;
+    return <p className="text-sm text-gray-500">{emptyMessage}</p>;
   }
 
   return (
-    <div className="space-y-2">
+    <div className="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white">
       {items.map((p) => {
         const config = SEVERITY_CONFIG[p.severity];
         return (
           <div
             key={`${p.projectId}-${p.id}`}
-            className={`flex items-center justify-between gap-2 rounded-xl px-4 py-3 text-sm ${config.bg}`}
+            className="flex items-center gap-3 py-2.5 pr-3 text-sm"
           >
+            <span className={`w-1 self-stretch rounded-r ${config.bar}`} aria-hidden />
             {showProjectCode && p.projectId ? (
               <Link href={`/projetos/${p.projectId}`} className="flex-1 text-gray-800 hover:underline">
                 {p.projectCode && <strong className="mr-1.5">{p.projectCode}</strong>}
@@ -58,7 +61,7 @@ export function PendencyList({
             ) : (
               <span className="flex-1 text-gray-800">{p.description}</span>
             )}
-            <span className={`whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-xs font-medium ${config.text}`}>
+            <span className={`whitespace-nowrap text-xs font-medium ${config.text}`}>
               {config.label}
             </span>
             {dismissible && (
