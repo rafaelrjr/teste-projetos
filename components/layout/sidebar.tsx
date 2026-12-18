@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, FolderKanban, Settings } from 'lucide-react';
+import { LayoutDashboard, FolderKanban, Settings, KeyRound } from 'lucide-react';
 import { PRODUCT_NAME } from '@/lib/product';
 
 const NAV_ITEMS = [
@@ -61,10 +61,13 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="mt-auto border-t border-sidebar-border px-2 pt-4">
+      <div className="mt-auto space-y-2 border-t border-sidebar-border px-2 pt-4">
+        <Link href="/minha-senha" className="flex items-center gap-2 text-xs text-sidebar-muted hover:text-white">
+          <KeyRound size={13} /> Minha senha
+        </Link>
         <form action={onSignOut}>
           <button type="submit" className="text-xs text-sidebar-muted hover:text-white">
-            → Sair
+            Sair
           </button>
         </form>
       </div>

@@ -53,9 +53,10 @@ const DEFAULT_CONFIG: LabelConfig = {
   customHeight: 30,
 };
 
-const STORAGE_KEY = 'asilo-dom-bosco:label-config';
+const STORAGE_KEY = 'peo-projetos:label-config';
 
 export function LabelGenerator({
+  companyName,
   projectId,
   projectCode,
   projectTitle,
@@ -67,6 +68,7 @@ export function LabelGenerator({
   initialPatrimonyNumber,
   budgetItems,
 }: {
+  companyName: string;
   projectId: string;
   projectCode: string;
   projectTitle: string;
@@ -386,7 +388,7 @@ export function LabelGenerator({
               style={{ width: `${widthMm}mm`, height: `${heightMm}mm`, boxSizing: 'border-box' }}
             >
               <div className="min-w-0 flex-1 overflow-hidden text-center">
-                <p className="text-[11px] font-bold text-gray-900">ASILO DOM BOSCO</p>
+                <p className="text-[11px] font-bold text-gray-900">{companyName.toUpperCase()}</p>
                 {config.customText && <p className="text-[9px] leading-tight text-gray-600">{config.customText}</p>}
                 {config.showTitle && <p className="mt-0.5 text-[9px] leading-tight text-gray-700">{projectTitle}</p>}
                 {config.showItemName && <p className="mt-0.5 text-[10px] font-medium text-gray-800">{label.text}</p>}

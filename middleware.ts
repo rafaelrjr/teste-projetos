@@ -34,6 +34,9 @@ export async function middleware(request: NextRequest) {
   // projetos nem nada editável (ver app/verificar/[projectId]/[itemId]).
   const isPublicRoute =
     request.nextUrl.pathname.startsWith('/verificar') ||
+    // Recuperação de senha: a pessoa ainda não está logada
+    request.nextUrl.pathname.startsWith('/recuperar-senha') ||
+    request.nextUrl.pathname.startsWith('/auth/') ||
     // Rotina de backup programado (a Vercel chama com a senha CRON_SECRET, conferida na própria rota)
     request.nextUrl.pathname.startsWith('/api/cron/');
 

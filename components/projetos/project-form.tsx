@@ -154,7 +154,7 @@ export function ProjectForm({
       {state.message && (
         <p
           className={`text-sm ${
-            state.message.startsWith('Erro') ? 'text-status-danger' : 'text-status-ok'
+            state.projectId || state.message.includes('sucesso') ? 'text-status-ok' : 'text-status-danger'
           }`}
         >
           {state.message}

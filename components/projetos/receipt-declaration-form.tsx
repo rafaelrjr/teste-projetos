@@ -14,7 +14,7 @@ function formatCurrency(value: number) {
 }
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return new Date().toLocaleDateString('sv-SE');
 }
 
 export function ReceiptDeclarationForm({

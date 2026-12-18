@@ -368,7 +368,7 @@ function MarkPaidInline({
   onConfirm: (paymentDate: string, proofFile: File | null) => void;
   onRevert?: () => void;
 }) {
-  const [date, setDate] = useState(initialDate ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(initialDate ?? new Date().toLocaleDateString('sv-SE'));
   const [file, setFile] = useState<File | null>(null);
 
   return (

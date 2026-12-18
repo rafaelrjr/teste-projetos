@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { PRODUCT_NAME } from '@/lib/product';
@@ -101,6 +102,9 @@ export function LoginForm({
           >
             {loading ? 'Entrando...' : 'Entrar'}
           </button>
+          <Link href="/recuperar-senha" className="block text-center text-sm text-gray-500 hover:text-gray-800">
+            Esqueci minha senha
+          </Link>
         </form>
       </div>
     </div>

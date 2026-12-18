@@ -128,7 +128,7 @@ export function UsersPanel({ users, currentUserId }: { users: Profile[]; current
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-600">Senha provisória</label>
-              <input name="password" type="text" required minLength={6} className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+              <input name="password" type="text" required minLength={8} className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
               {state.errors?.password && <p className="mt-1 text-xs text-status-danger">{state.errors.password[0]}</p>}
             </div>
             <div>
@@ -144,9 +144,8 @@ export function UsersPanel({ users, currentUserId }: { users: Profile[]; current
           {state.error && <p className="mt-2 text-xs text-status-danger">{state.error}</p>}
 
           <p className="mt-2 text-xs text-gray-400">
-            Repasse a senha provisória para a pessoa por um canal seguro — ela pode trocar depois de
-            entrar (recurso de troca de senha ainda não está nesta tela, use "esqueci minha senha" no
-            login por enquanto).
+            Repasse a senha provisória para a pessoa por um canal seguro. Depois de entrar, ela pode
+            trocar a senha em "Minha senha" (menu lateral) ou usar "Esqueci minha senha" na tela de login.
           </p>
 
           <button
