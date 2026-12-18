@@ -54,7 +54,19 @@ async function resolveBudgetItemId(
   projectId: string,
   item: InvoiceItemInput
 ): Promise<{ id?: string; error?: string }> {
+  const qty = Number(item.quantity);
+  const unit = Number(item.unit_value);
+  if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000) {
+    return { error: 'A quantidade de cada item precisa ser maior que zero.' };
+  }
+  if (!Number.isFinite(unit) || unit < 0 || unit > 9_999_999_999) {
+    return { error: 'O valor unitário de cada item não pode ser negativo.' };
+  }
+
   if (item.budget_item_id !== NEW_ITEM_MARKER) {
+    if (!/^[0-9a-f-]{36}$/i.test(String(item.budget_item_id))) {
+      return { error: 'Item de orçamento inválido.' };
+    }
     return { id: item.budget_item_id };
   }
 
@@ -88,7 +100,7 @@ const invoiceSchema = z.object({
   supplier_document: z.string().optional(),
   invoice_number: z.string().optional(),
   issue_date: z.string().optional(),
-  value: z.coerce.number().min(0),
+  value: z.coerce.number().min(0).max(9_999_999_999),
   notes: z.string().optional(),
 });
 
@@ -116,6 +128,7 @@ export async function createInvoice(
   if (itemsRaw) {
     try {
       items = JSON.parse(itemsRaw);
+      if (!Array.isArray(items)) throw new Error('formato');
     } catch {
       return { error: 'Erro ao ler os itens vinculados. Tente novamente.' };
     }

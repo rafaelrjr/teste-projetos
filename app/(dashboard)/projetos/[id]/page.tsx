@@ -27,6 +27,7 @@ import { AIAnalysisPanel } from '@/components/projetos/ai-analysis-panel';
 import { RequirementForm } from '@/components/projetos/requirement-form';
 import { DeleteProjectButton } from '@/components/projetos/delete-project-button';
 import { RequirementList } from '@/components/projetos/requirement-list';
+import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import Link from 'next/link';
 import { FileText, Tag, Pencil } from 'lucide-react';
 import { notFound } from 'next/navigation';
@@ -79,7 +80,7 @@ export default async function ProjetoDetalhePage({
   );
   const totalExecuted = budgetItems.reduce((sum, item) => sum + item.total_value_executed, 0);
 
-  const executedPct = project.approved_value > 0 ? Math.min(100, Math.round((totalExecuted / project.approved_value) * 100)) : 0;
+  const executedPct = project.approved_value > 0 ? Math.min(100, Math.floor((totalExecuted / project.approved_value) * 100)) : 0;
   const checklistOf = (prefix: string) => checklist.filter((c) => c.id.startsWith(prefix)).length;
 
   const tabs: ProjectTab[] = [
@@ -247,8 +248,15 @@ export default async function ProjetoDetalhePage({
     },
   ];
 
+  const canEdit = await currentUserIsStaff();
+
   return (
     <div className="max-w-5xl space-y-6">
+      {!canEdit && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          Você está em modo de consulta. Para cadastrar ou alterar informações deste projeto, fale com o administrador ou gestor da sua instituição.
+        </p>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="mb-1 flex flex-wrap items-center gap-3">

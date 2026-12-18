@@ -5,10 +5,10 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 
-const projectSchema = z.object({
+const projectBaseSchema = z.object({
   code: z.string().min(1, 'Código é obrigatório'),
-  title: z.string().min(1, 'Título é obrigatório'),
-  object: z.string().optional(),
+  title: z.string().min(1, 'Título é obrigatório').max(300),
+  object: z.string().max(5000).optional(),
   funding_source_id: z.string().uuid().optional().or(z.literal('')),
   status_id: z.string().uuid().optional().or(z.literal('')),
   granting_partner: z.string().optional(),
@@ -20,10 +20,17 @@ const projectSchema = z.object({
   signature_date: z.string().optional(),
   start_date: z.string().optional(),
   end_date: z.string().optional(),
-  approved_value: z.coerce.number().min(0),
-  counterpart_value: z.coerce.number().min(0).default(0),
-  year: z.coerce.number().int(),
-  notes: z.string().optional(),
+  approved_value: z.coerce.number().min(0).max(9_999_999_999),
+  counterpart_value: z.coerce.number().min(0).max(9_999_999_999).default(0),
+  year: z.coerce.number().int().min(2000, 'Ano inválido').max(2100, 'Ano inválido'),
+  notes: z.string().max(5000).optional(),
+});
+
+// Regras entre campos: a vigência não pode terminar antes de começar.
+const projectSchema = projectBaseSchema.superRefine((d, ctx) => {
+  if (d.start_date && d.end_date && d.end_date < d.start_date) {
+    ctx.addIssue({ code: 'custom', path: ['end_date'], message: 'A data final não pode ser anterior à inicial.' });
+  }
 });
 
 // Campos opcionais chegam como string vazia do formulário — colunas do
@@ -73,6 +80,13 @@ export async function createProject(
     data: { user },
   } = await supabase.auth.getUser();
 
+  const { data: me } = user
+    ? await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+    : { data: null };
+  if (me?.role !== 'admin' && me?.role !== 'gestor') {
+    return { message: 'Seu perfil não permite cadastrar projetos. Peça ao administrador ou gestor da sua instituição.' };
+  }
+
   const { data: created, error } = await supabase
     .from('projects')
     .insert({
@@ -109,13 +123,17 @@ export async function updateProject(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('projects')
     .update(sanitizeForDb(parsed.data))
-    .eq('id', projectId);
+    .eq('id', projectId)
+    .select('id');
 
   if (error) {
-    return { message: `Erro ao atualizar projeto: ${error.message}` };
+    return { message: 'Erro ao atualizar o projeto. Confira os campos e tente novamente.' };
+  }
+  if (!updated || updated.length === 0) {
+    return { message: 'Erro: seu perfil não permite editar projetos. Peça ao administrador ou gestor.' };
   }
 
   revalidatePath(`/projetos/${projectId}`);
@@ -170,7 +188,7 @@ async function listAllFilesUnderPrefix(
   supabase: Awaited<ReturnType<typeof createClient>>,
   prefix: string
 ): Promise<string[]> {
-  const { data: entries } = await supabase.storage.from(BUCKET).list(prefix);
+  const { data: entries } = await supabase.storage.from(BUCKET).list(prefix, { limit: 1000 });
   if (!entries) return [];
 
   const files: string[] = [];
@@ -181,7 +199,7 @@ async function listAllFilesUnderPrefix(
       files.push(fullPath);
     } else {
       // é uma "subpasta" — lista um nível a mais
-      const { data: subEntries } = await supabase.storage.from(BUCKET).list(fullPath);
+      const { data: subEntries } = await supabase.storage.from(BUCKET).list(fullPath, { limit: 1000 });
       for (const sub of subEntries ?? []) {
         if (sub.id) files.push(`${fullPath}/${sub.name}`);
       }
@@ -191,20 +209,26 @@ async function listAllFilesUnderPrefix(
 }
 
 export async function deleteProject(projectId: string): Promise<{ error?: string; message?: string }> {
+  if (!z.string().uuid().safeParse(projectId).success) {
+    return { error: 'Projeto inválido.' };
+  }
   const supabase = await createClient();
 
-  // Apaga os arquivos anexados ao projeto no Storage primeiro — o registro
-  // do projeto no banco será removido em cascata (documentos, itens,
-  // notas fiscais, fotos, contas bancárias etc.), mas os ARQUIVOS em si
-  // (que ficam no Storage, não no banco) precisam ser apagados à parte.
+  // Primeiro apaga o registro (documentos, itens, notas, fotos etc. saem em
+  // cascata). Só depois remove os ARQUIVOS do Storage: se o banco recusar
+  // (por exemplo, falta de permissão), nada fica apontando para arquivo apagado.
   const filePaths = await listAllFilesUnderPrefix(supabase, projectId);
-  if (filePaths.length > 0) {
-    await supabase.storage.from(BUCKET).remove(filePaths);
+
+  const { data: removed, error } = await supabase.from('projects').delete().eq('id', projectId).select('id');
+  if (error) {
+    return { error: 'Não foi possível excluir o projeto. Tente novamente.' };
+  }
+  if (!removed || removed.length === 0) {
+    return { error: 'Você não tem permissão para excluir este projeto.' };
   }
 
-  const { error } = await supabase.from('projects').delete().eq('id', projectId);
-  if (error) {
-    return { error: `Erro ao excluir projeto: ${error.message}` };
+  for (let i = 0; i < filePaths.length; i += 100) {
+    await supabase.storage.from(BUCKET).remove(filePaths.slice(i, i + 100));
   }
 
   revalidatePath('/projetos');

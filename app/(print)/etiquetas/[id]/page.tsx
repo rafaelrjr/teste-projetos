@@ -4,6 +4,7 @@ import { LabelGenerator } from '@/components/projetos/label-generator';
 import type { BudgetItem } from '@/lib/types/projeto';
 import { getVocabulary } from '@/lib/actions/vocabulario';
 import { vocabLabels } from '@/lib/vocabulary';
+import { getOrganizationSettings } from '@/lib/actions/configuracoes';
 
 export default async function EtiquetasPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -11,10 +12,12 @@ export default async function EtiquetasPage({ params }: { params: Promise<{ id: 
   if (!project) notFound();
 
   const budgetItems = (project.budget_items ?? []) as BudgetItem[];
+  const org = await getOrganizationSettings().catch(() => null);
   const termTypeLabels = vocabLabels(await getVocabulary(), 'term_type');
 
   return (
     <LabelGenerator
+      companyName={org?.company_name ?? ''}
       projectId={project.id}
       projectCode={project.code}
       projectTitle={project.title}

@@ -115,6 +115,7 @@ export default async function RelatorioPage({
   const orgSettings = await getOrganizationSettings().catch(() => null);
   const vocab = await getVocabulary();
   const SUPPLIER_DOC_TYPE_LABEL = vocabLabels(vocab, 'supplier_document_type');
+  const BUDGET_CATEGORY_LABEL = vocabLabels(vocab, 'budget_category');
   const PROJECT_DOC_TYPE_LABEL = vocabLabels(vocab, 'document_type');
   const logoUrl = getPublicLogoUrl(orgSettings?.logo_path ?? null);
 
@@ -220,7 +221,7 @@ export default async function RelatorioPage({
                 {budgetItems.map((item) => (
                   <tr key={item.id} className="border-b border-gray-100">
                     <td className="py-2">{item.item_name}</td>
-                    <td className="py-2 text-gray-500">{item.category}</td>
+                    <td className="py-2 text-gray-500">{BUDGET_CATEGORY_LABEL[item.category] ?? item.category}</td>
                     <td className="py-2 text-right">{item.quantity_planned}</td>
                     <td className="py-2 text-right">{formatCurrency(item.quantity_planned * item.unit_value_planned)}</td>
                     <td className="py-2 text-right">{item.quantity_executed}</td>

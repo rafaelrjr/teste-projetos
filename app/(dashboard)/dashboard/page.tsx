@@ -23,7 +23,8 @@ export default async function DashboardPage({
 }) {
   const params = await searchParams;
   const years = await getAvailableYears();
-  const selectedYear = params.ano ? Number(params.ano) : years[0];
+  const requestedYear = Number(params.ano);
+  const selectedYear = Number.isInteger(requestedYear) && requestedYear >= 2000 && requestedYear <= 2100 ? requestedYear : years[0];
   const stats = await getDashboardStats(selectedYear);
   const pendencies = await getGlobalPendencies(100);
 

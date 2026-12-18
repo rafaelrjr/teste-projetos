@@ -1,5 +1,6 @@
 'use server';
 
+import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { createClient } from '@/lib/supabase/server';
 import { getGeminiModel, parseJsonResponse, generateContentWithRetry } from '@/lib/ai/gemini';
 import { revalidatePath } from 'next/cache';
@@ -34,6 +35,9 @@ Responda APENAS com um array JSON válido, sem nenhum texto antes ou depois, no 
 [{"description": "...", "category": "...", "source_reference": "..." ou null}]`;
 
 export async function analyzeDocumentWithAI(documentId: string): Promise<AnalysisState> {
+  if (!(await currentUserIsStaff())) {
+    return { error: 'Seu perfil não permite usar a análise com IA. Peça ao administrador ou gestor.' };
+  }
   const supabase = await createClient();
 
   const { data: doc, error: docError } = await supabase

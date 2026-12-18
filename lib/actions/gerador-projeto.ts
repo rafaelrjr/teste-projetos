@@ -1,5 +1,6 @@
 'use server';
 
+import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { createClient } from '@/lib/supabase/server';
 import { getGeminiModel, parseJsonResponse, generateContentWithRetry } from '@/lib/ai/gemini';
 import { getInstitutionDescription } from '@/lib/ai/institution';
@@ -86,6 +87,10 @@ export async function generateProjectDraft(
   _prevState: GenerateDraftState,
   formData: FormData
 ): Promise<GenerateDraftState> {
+  if (!(await currentUserIsStaff())) {
+    return { error: 'Seu perfil não permite gerar projetos com IA. Peça ao administrador ou gestor.' };
+  }
+
   const files = formData.getAll('files') as File[];
   const validFiles = files.filter((f) => f && f.size > 0);
 

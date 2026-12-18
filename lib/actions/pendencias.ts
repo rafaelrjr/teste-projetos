@@ -14,11 +14,17 @@ export type Pendency = {
 const URGENT_DAYS = 15;
 const WARNING_DAYS = 30;
 
+const dias = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`;
+
+// "Hoje" sempre no horário de Brasília (o servidor roda em UTC) e comparação
+// só entre datas, para o prazo não andar um dia depois das 21h.
 function daysUntil(dateStr: string): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(dateStr + 'T00:00:00');
-  return Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  const todayBR = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const toUtcDay = (s: string) => {
+    const [y, m, d] = s.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((toUtcDay(dateStr.slice(0, 10)) - toUtcDay(todayBR)) / 86_400_000);
 }
 
 async function getDismissedKeys(supabase: Awaited<ReturnType<typeof createClient>>, projectId?: string): Promise<Set<string>> {
@@ -65,15 +71,15 @@ export async function getProjectChecklist(projectId: string): Promise<Pendency[]
         projectId,
         description:
           days < 0
-            ? `Vigência do projeto venceu há ${Math.abs(days)} dias`
-            : `Vigência do projeto vence em ${days} dias`,
+            ? `Vigência do projeto venceu há ${dias(Math.abs(days))}`
+            : `Vigência do projeto vence em ${dias(days)}`,
       });
     } else if (days <= WARNING_DAYS) {
       pendencies.push({
         id: 'vigencia',
         severity: 'atencao',
         projectId,
-        description: `Vigência do projeto vence em ${days} dias`,
+        description: `Vigência do projeto vence em ${dias(days)}`,
       });
     }
   }
@@ -152,22 +158,22 @@ export async function getGlobalPendencies(limit = 6): Promise<Pendency[]> {
       const days = daysUntil(project.end_date);
       if (days <= URGENT_DAYS) {
         pendencies.push({
-          id: `vigencia-${project.id}`,
+          id: 'vigencia',
           severity: 'urgente',
           projectId: project.id,
           projectCode: project.code,
           description:
             days < 0
-              ? `Vigência venceu há ${Math.abs(days)} dias`
-              : `Vigência vence em ${days} dias`,
+              ? `Vigência venceu há ${dias(Math.abs(days))}`
+              : `Vigência vence em ${dias(days)}`,
         });
       } else if (days <= WARNING_DAYS) {
         pendencies.push({
-          id: `vigencia-${project.id}`,
+          id: 'vigencia',
           severity: 'atencao',
           projectId: project.id,
           projectCode: project.code,
-          description: `Vigência vence em ${days} dias`,
+          description: `Vigência vence em ${dias(days)}`,
         });
       }
     }

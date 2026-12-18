@@ -30,7 +30,7 @@ export async function listUsers() {
 
 const newUserSchema = z.object({
   email: z.string().email('E-mail inválido'),
-  password: z.string().min(6, 'Senha precisa ter ao menos 6 caracteres'),
+  password: z.string().min(8, 'A senha precisa ter ao menos 8 caracteres'),
   full_name: z.string().min(1, 'Nome é obrigatório'),
   role: z.enum(['admin', 'gestor', 'colaborador']),
 });
@@ -61,7 +61,12 @@ export async function createUserAccount(
   });
 
   if (createError || !created.user) {
-    return { error: `Erro ao criar usuário: ${createError?.message ?? 'desconhecido'}` };
+    const already = (createError?.message ?? '').toLowerCase().includes('already');
+    return {
+      error: already
+        ? 'Não foi possível criar este usuário. Confira se o e-mail já não está em uso.'
+        : 'Não foi possível criar o usuário agora. Tente novamente.',
+    };
   }
 
   const { error: profileError } = await admin.from('profiles').insert({
@@ -159,10 +164,19 @@ export async function updateOrganizationSettings(
   let logoPath: string | undefined;
 
   if (logoFile && logoFile.size > 0) {
-    if (!logoFile.type.startsWith('image/')) {
-      return { error: 'A logo precisa ser uma imagem (PNG, JPG ou SVG).' };
+    const LOGO_TYPES: Record<string, string> = {
+      'image/png': 'png',
+      'image/jpeg': 'jpg',
+      'image/webp': 'webp',
+      'image/svg+xml': 'svg',
+    };
+    const ext = LOGO_TYPES[logoFile.type];
+    if (!ext) {
+      return { error: 'A logo precisa ser uma imagem PNG, JPG, WEBP ou SVG.' };
     }
-    const ext = logoFile.name.split('.').pop();
+    if (logoFile.size > 2 * 1024 * 1024) {
+      return { error: 'A logo pode ter no máximo 2 MB.' };
+    }
     // Pasta própria da organização (a política de storage exige o ID dela como 1º nível).
     logoPath = `${organizationId}/logo-${Date.now()}.${ext}`;
     const { error: uploadError } = await supabase.storage
