@@ -22,14 +22,16 @@ export type Branding = {
 
 export { PRODUCT_NAME };
 
-export const getTenantBranding = cache(async (): Promise<Branding | null> => {
+export const getTenantBranding = cache(async (demoSlug?: string): Promise<Branding | null> => {
   try {
     const h = await headers();
     const host = (h.get('x-forwarded-host') ?? h.get('host') ?? '').split(':')[0].toLowerCase();
     const base = process.env.NEXT_PUBLIC_BASE_DOMAIN?.toLowerCase();
 
-    let slug: string | null = null;
-    if (base && host.endsWith(`.${base}`)) {
+    // Modo demonstração: permite escolher a instituição por ?instituicao=slug,
+    // para mostrar vários clientes num só endereço. Só vale com DEMO_MODE=true.
+    let slug: string | null = demoSlug ?? null;
+    if (!slug && base && host.endsWith(`.${base}`)) {
       const prefix = host.slice(0, -(base.length + 1));
       if (prefix && !prefix.includes('.')) slug = prefix;
     }
