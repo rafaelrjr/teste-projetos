@@ -24,10 +24,12 @@ export function InvoiceList({
   invoices,
   budgetItems,
   projectId,
+  readOnly = false,
 }: {
   invoices: InvoiceWithItems[];
   budgetItems: BudgetItem[];
   projectId: string;
+  readOnly?: boolean;
 }) {
   const [items, setItems] = useState(invoices);
   useEffect(() => setItems(invoices), [invoices]);
@@ -153,22 +155,23 @@ export function InvoiceList({
                   {invoice.payment_status === 'pago' ? 'Pago' : 'Pendente'}
                 </span>
 
-                <button
-                  type="button"
-                  onClick={() => setPayingId(payingId === invoice.id ? null : invoice.id)}
-                  className={invoice.payment_status === 'pago' ? 'text-status-ok hover:opacity-70' : 'text-gray-500 hover:text-gray-900'}
-                  title={invoice.payment_status === 'pago' ? 'Editar pagamento' : 'Registrar pagamento'}
-                >
-                  <CircleDollarSign size={16} />
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => setPayingId(payingId === invoice.id ? null : invoice.id)}
+                    className={invoice.payment_status === 'pago' ? 'text-status-ok hover:opacity-70' : 'text-gray-500 hover:text-gray-900'}
+                    title={invoice.payment_status === 'pago' ? 'Editar pagamento' : 'Registrar pagamento'}
+                  >
+                    <CircleDollarSign size={16} />
+                  </button>
+                )}
 
                 {invoice.file_path && (
                   <button
                     type="button"
                     onClick={() => handleDownload(invoice.file_path)}
                     className="text-gray-500 hover:text-gray-900"
-                    title="Baixar NF"
-                  >
+                    title="Baixar NF" aria-label="Baixar NF">
                     <Download size={16} />
                   </button>
                 )}
@@ -178,21 +181,21 @@ export function InvoiceList({
                     type="button"
                     onClick={() => handleDownload(invoice.payment_proof_path)}
                     className="text-status-ok hover:opacity-70"
-                    title="Baixar comprovante de pagamento"
-                  >
+                    title="Baixar comprovante de pagamento" aria-label="Baixar comprovante de pagamento">
                     <Receipt size={16} />
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={() => handleDelete(invoice)}
-                  className="text-gray-400 hover:text-status-danger disabled:opacity-50"
-                  title="Remover"
-                >
-                  <Trash2 size={14} />
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleDelete(invoice)}
+                    className="text-gray-400 hover:text-status-danger disabled:opacity-50"
+                    title="Remover" aria-label="Remover">
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -205,28 +208,31 @@ export function InvoiceList({
                     </span>
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-gray-800">{formatCurrency(ii.total_value)}</span>
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => handleRemoveLink(ii.id)}
-                        className="text-gray-400 hover:text-status-danger disabled:opacity-50"
-                        title="Desvincular"
-                      >
-                        <Trash2 size={12} />
-                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleRemoveLink(ii.id)}
+                          className="text-gray-400 hover:text-status-danger disabled:opacity-50"
+                          title="Desvincular" aria-label="Desvincular">
+                          <Trash2 size={12} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
-                <AddInvoiceItemInline
-                  invoiceId={invoice.id}
-                  projectId={projectId}
-                  budgetItems={budgetItems}
-                  disabled={isPending}
-                />
+                {!readOnly && (
+                  <AddInvoiceItemInline
+                    invoiceId={invoice.id}
+                    projectId={projectId}
+                    budgetItems={budgetItems}
+                    disabled={isPending}
+                  />
+                )}
               </div>
             )}
 
-            {payingId === invoice.id && (
+            {!readOnly && payingId === invoice.id && (
               <MarkPaidInline
                 disabled={isPending}
                 initialDate={invoice.payment_date}
@@ -335,8 +341,7 @@ function AddInvoiceItemInline({
           onClick={handleAdd}
           disabled={isPending}
           className="col-span-1 flex justify-center text-status-ok disabled:opacity-50"
-          title="Confirmar"
-        >
+          title="Confirmar" aria-label="Confirmar">
           <Plus size={14} />
         </button>
       </div>
@@ -375,7 +380,7 @@ function MarkPaidInline({
     <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-gray-100 pt-3">
       <div>
         <label className="mb-1 block text-xs font-medium text-gray-600">Data do pagamento</label>
-        <input
+        <input aria-label="Data do pagamento"
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}

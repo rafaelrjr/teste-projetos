@@ -129,7 +129,7 @@ export function SupplierDocumentUploadForm({
           <label className="mb-1 block text-xs font-medium text-gray-600">
             Nome do fornecedor (padrão para os arquivos que você selecionar a seguir)
           </label>
-          <input
+          <input aria-label="Nome do fornecedor (padrão para os arquivos que você selecionar a seguir)"
             type="text"
             value={defaultSupplierName}
             onChange={(e) => setDefaultSupplierName(e.target.value)}
@@ -139,7 +139,7 @@ export function SupplierDocumentUploadForm({
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">CNPJ/CPF do fornecedor (opcional)</label>
-          <input
+          <input aria-label="CNPJ/CPF do fornecedor (opcional)"
             type="text"
             value={defaultSupplierDocument}
             onChange={(e) => setDefaultSupplierDocument(e.target.value)}
@@ -238,8 +238,7 @@ export function SupplierDocumentUploadForm({
                     onClick={() => removeEntry(entry.key)}
                     disabled={sending}
                     className="text-gray-400 hover:text-status-danger disabled:opacity-50"
-                    title="Remover da lista"
-                  >
+                    title="Remover da lista" aria-label="Remover da lista">
                     <X size={16} />
                   </button>
                 )}

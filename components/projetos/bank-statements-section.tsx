@@ -26,7 +26,15 @@ function bankInfoLine(s: BankStatement) {
   return parts.join(' · ');
 }
 
-export function BankStatementsSection({ statements, projectId }: { statements: BankStatement[]; projectId: string }) {
+export function BankStatementsSection({
+  statements,
+  projectId,
+  readOnly = false,
+}: {
+  statements: BankStatement[];
+  projectId: string;
+  readOnly?: boolean;
+}) {
   const [items, setItems] = useState(statements);
   useEffect(() => setItems(statements), [statements]);
   const [isPending, startTransition] = useTransition();
@@ -83,7 +91,7 @@ export function BankStatementsSection({ statements, projectId }: { statements: B
 
   return (
     <div className="space-y-4">
-      <UploadForm projectId={projectId} />
+      {!readOnly && <UploadForm projectId={projectId} />}
 
       {(['corrente', 'investimento'] as const).map((type) => (
         <div key={type}>
@@ -93,7 +101,7 @@ export function BankStatementsSection({ statements, projectId }: { statements: B
           </h3>
           <div className="space-y-1.5">
             {grouped[type].map((s) => {
-              if (editingId === s.id) {
+              if (!readOnly && editingId === s.id) {
                 return (
                   <EditBankInfoRow
                     key={s.id}
@@ -104,7 +112,7 @@ export function BankStatementsSection({ statements, projectId }: { statements: B
                   />
                 );
               }
-              if (attachingId === s.id) {
+              if (!readOnly && attachingId === s.id) {
                 return (
                   <AttachFileRow
                     key={s.id}
@@ -126,33 +134,35 @@ export function BankStatementsSection({ statements, projectId }: { statements: B
                       )}
                     </span>
                     <div className="flex items-center gap-2">
-                      {!s.file_path && (
+                      {!readOnly && !s.file_path && (
                         <button
                           type="button"
                           onClick={() => setAttachingId(s.id)}
                           className="text-brand hover:opacity-70"
-                          title="Anexar extrato agora"
-                        >
+                          title="Anexar extrato agora" aria-label="Anexar extrato agora">
                           <Upload size={13} />
                         </button>
                       )}
-                      <button type="button" onClick={() => setEditingId(s.id)} className="text-gray-400 hover:text-gray-700" title="Editar banco/agência/conta">
-                        <Pencil size={13} />
-                      </button>
+                      {!readOnly && (
+                        <button type="button" onClick={() => setEditingId(s.id)} className="text-gray-400 hover:text-gray-700" title="Editar banco/agência/conta" aria-label="Editar banco/agência/conta">
+                          <Pencil size={13} />
+                        </button>
+                      )}
                       {s.file_path && (
-                        <button type="button" onClick={() => handleDownload(s.file_path!)} className="text-gray-500 hover:text-gray-900" title="Baixar">
+                        <button type="button" onClick={() => handleDownload(s.file_path!)} className="text-gray-500 hover:text-gray-900" title="Baixar" aria-label="Baixar">
                           <Download size={14} />
                         </button>
                       )}
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => handleDelete(s)}
-                        className="text-gray-400 hover:text-status-danger disabled:opacity-50"
-                        title="Remover"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleDelete(s)}
+                          className="text-gray-400 hover:text-status-danger disabled:opacity-50"
+                          title="Remover" aria-label="Remover">
+                          <Trash2 size={14} />
+                        </button>
+                      )}
                     </div>
                   </div>
                   {bankInfoLine(s) && <p className="mt-0.5 text-xs text-gray-400">{bankInfoLine(s)}</p>}
@@ -355,15 +365,15 @@ function UploadForm({ projectId }: { projectId: string }) {
       <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Banco (opcional)</label>
-          <input name="bank_name" placeholder="ex: Banco do Brasil" className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+          <input aria-label="Banco (opcional)" name="bank_name" placeholder="ex: Banco do Brasil" className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Agência (opcional)</label>
-          <input name="agency" placeholder="ex: 1234-5" className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+          <input aria-label="Agência (opcional)" name="agency" placeholder="ex: 1234-5" className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Nº da conta (opcional)</label>
-          <input name="account_number" placeholder="ex: 12345-6" className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+          <input aria-label="Nº da conta (opcional)" name="account_number" placeholder="ex: 12345-6" className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
         </div>
       </div>
 
@@ -376,17 +386,17 @@ function UploadForm({ projectId }: { projectId: string }) {
       <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Início do período (opcional)</label>
-          <input type="date" name="period_start" className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+          <input aria-label="Início do período (opcional)" type="date" name="period_start" className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Fim do período (opcional)</label>
-          <input type="date" name="period_end" className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+          <input aria-label="Fim do período (opcional)" type="date" name="period_end" className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
         </div>
       </div>
 
       <div className="mb-3">
         <label className="mb-1 block text-xs font-medium text-gray-600">Arquivo do extrato (opcional)</label>
-        <input
+        <input aria-label="Arquivo do extrato (opcional)"
           type="file"
           name="file"
           accept=".pdf,.jpg,.jpeg,.png,.webp"

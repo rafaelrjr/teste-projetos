@@ -18,11 +18,13 @@ export function PhotoGallery({
   budgetItems,
   projectId,
   projectCode,
+  readOnly = false,
 }: {
   photos: ProjectPhotoWithUrl[];
   budgetItems: BudgetItem[];
   projectId: string;
   projectCode: string;
+  readOnly?: boolean;
 }) {
   const [items, setItems] = useState(photos);
   useEffect(() => setItems(photos), [photos]);
@@ -180,27 +182,27 @@ export function PhotoGallery({
             </div>
           )}
 
-          <div className="absolute right-1 top-1 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-            <button
-              type="button"
-              onClick={() => setEditingId(photo.id)}
-              className="rounded-full bg-white/90 p-1 text-gray-500 shadow-sm hover:text-brand"
-              title="Editar itens relacionados"
-            >
-              <Pencil size={13} />
-            </button>
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={() => handleDelete(photo)}
-              className="rounded-full bg-white/90 p-1 text-gray-500 shadow-sm hover:text-status-danger disabled:opacity-50"
-              title="Remover"
-            >
-              <Trash2 size={14} />
-            </button>
-          </div>
+          {!readOnly && (
+            <div className="absolute right-1 top-1 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+              <button
+                type="button"
+                onClick={() => setEditingId(photo.id)}
+                className="rounded-full bg-white/90 p-1 text-gray-500 shadow-sm hover:text-brand"
+                title="Editar itens relacionados" aria-label="Editar itens relacionados">
+                <Pencil size={13} />
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => handleDelete(photo)}
+                className="rounded-full bg-white/90 p-1 text-gray-500 shadow-sm hover:text-status-danger disabled:opacity-50"
+                title="Remover" aria-label="Remover">
+                <Trash2 size={14} />
+              </button>
+            </div>
+          )}
 
-          {editingId === photo.id ? (
+          {!readOnly && editingId === photo.id ? (
             <EditItemsPanel
               photo={photo}
               budgetItems={budgetItems}

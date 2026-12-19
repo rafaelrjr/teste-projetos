@@ -28,10 +28,12 @@ export function DismissedPendencies({
   dismissed,
   budgetItems,
   projectId,
+  readOnly = false,
 }: {
   dismissed: DismissedEntry[];
   budgetItems: BudgetItem[];
   projectId: string;
+  readOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(dismissed);
@@ -69,16 +71,17 @@ export function DismissedPendencies({
                 {describeKey(entry.pendency_key, budgetItems)}
                 <span className="ml-1.5 text-gray-400">· dispensado em {formatDate(entry.dismissed_at)}</span>
               </span>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() => handleRestore(entry.id)}
-                className="flex items-center gap-1 text-brand hover:underline disabled:opacity-50"
-                title="Voltar a mostrar este aviso, se a condição ainda for válida"
-              >
-                <RotateCcw size={11} />
-                Restaurar
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => handleRestore(entry.id)}
+                  className="flex items-center gap-1 text-brand hover:underline disabled:opacity-50"
+                  title="Voltar a mostrar este aviso, se a condição ainda for válida" aria-label="Voltar a mostrar este aviso, se a condição ainda for válida">
+                  <RotateCcw size={11} />
+                  Restaurar
+                </button>
+              )}
             </div>
           ))}
         </div>

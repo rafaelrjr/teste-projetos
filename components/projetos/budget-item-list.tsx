@@ -17,11 +17,13 @@ export function BudgetItemList({
   projectId,
   categoryLabels,
   categoryOptions,
+  readOnly = false,
 }: {
   items: BudgetItem[];
   projectId: string;
   categoryLabels: Record<string, string>;
   categoryOptions: Option[];
+  readOnly?: boolean;
 }) {
   const [localItems, setLocalItems] = useState(items);
   useEffect(() => setLocalItems(items), [items]);
@@ -99,7 +101,7 @@ export function BudgetItemList({
                   <Lock size={11} className="text-gray-400" />
                 </span>
               </th>
-              <th className="px-4 py-2 text-right">Ações</th>
+              {!readOnly && <th className="px-4 py-2 text-right">Ações</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -111,6 +113,7 @@ export function BudgetItemList({
                 categoryOptions={categoryOptions}
                 editing={editingId === item.id}
                 disabled={isPending}
+                readOnly={readOnly}
                 onEdit={() => setEditingId(item.id)}
                 onCancelEdit={() => setEditingId(null)}
                 onSave={(data) => handleSavePlanned(item, data)}
@@ -123,6 +126,7 @@ export function BudgetItemList({
           <p className="p-4 text-center text-sm text-gray-400">Nenhum item cadastrado.</p>
         )}
       </div>
+      {!readOnly && (
       <p className="mt-2 flex items-center gap-1 text-xs text-gray-400">
         <Lock size={11} />
         "Qtd. executada" e "Valor executado" são calculados automaticamente pelos itens vinculados
@@ -130,6 +134,7 @@ export function BudgetItemList({
         <ListChecks size={11} className="inline" /> só para corrigir nome, categoria, quantidade ou
         valor PREVISTOS, cadastrados por engano.
       </p>
+      )}
     </div>
   );
 }
@@ -140,6 +145,7 @@ function BudgetItemRow({
   categoryOptions,
   editing,
   disabled,
+  readOnly,
   onEdit,
   onCancelEdit,
   onSave,
@@ -150,6 +156,7 @@ function BudgetItemRow({
   categoryOptions: Option[];
   editing: boolean;
   disabled: boolean;
+  readOnly: boolean;
   onEdit: () => void;
   onCancelEdit: () => void;
   onSave: (data: { item_name: string; category: string; unit: string; quantity_planned: number; unit_value_planned: number }) => void;
@@ -161,7 +168,7 @@ function BudgetItemRow({
   const [qtyPlanned, setQtyPlanned] = useState(item.quantity_planned);
   const [unitValuePlanned, setUnitValuePlanned] = useState(item.unit_value_planned);
 
-  if (editing) {
+  if (editing && !readOnly) {
     return (
       <tr id={`item-${item.id}`} className="scroll-mt-24 bg-brand-50">
         <td className="px-4 py-2">
@@ -216,7 +223,7 @@ function BudgetItemRow({
             >
               <Check size={16} />
             </button>
-            <button type="button" onClick={onCancelEdit} className="text-gray-400 hover:text-gray-700" title="Cancelar">
+            <button type="button" onClick={onCancelEdit} className="text-gray-400 hover:text-gray-700" title="Cancelar" aria-label="Cancelar">
               <X size={16} />
             </button>
           </div>
@@ -233,13 +240,25 @@ function BudgetItemRow({
       <td className="px-4 py-2 text-right text-gray-700">
         {formatCurrency(item.quantity_planned * item.unit_value_planned)}
       </td>
-      <td className="px-4 py-2 text-right text-gray-700">{item.quantity_executed}</td>
-      <td className="px-4 py-2 text-right text-gray-700">
-        {formatCurrency(item.total_value_executed)}
-      </td>
+      {(() => {
+        const over =
+          item.quantity_planned > 0 &&
+          (item.quantity_executed > item.quantity_planned ||
+            item.total_value_executed > item.quantity_planned * item.unit_value_planned + 0.005);
+        const cls = over ? 'font-semibold text-status-danger' : 'text-gray-700';
+        return (
+          <>
+            <td className={`px-4 py-2 text-right ${cls}`} title={over ? 'Passou do previsto' : undefined}>{item.quantity_executed}</td>
+            <td className={`px-4 py-2 text-right ${cls}`} title={over ? 'Passou do previsto' : undefined}>
+              {formatCurrency(item.total_value_executed)}
+            </td>
+          </>
+        );
+      })()}
+      {!readOnly && (
       <td className="px-4 py-2">
         <div className="flex items-center justify-end gap-2">
-          <button type="button" onClick={onEdit} className="text-gray-400 hover:text-gray-700" title="Editar item (nome, categoria, quantidade/valor previstos)">
+          <button type="button" onClick={onEdit} className="text-gray-400 hover:text-gray-700" title="Editar item (nome, categoria, quantidade/valor previstos)" aria-label="Editar item (nome, categoria, quantidade/valor previstos)">
             <ListChecks size={14} />
           </button>
           <button
@@ -247,12 +266,12 @@ function BudgetItemRow({
             disabled={disabled}
             onClick={onDelete}
             className="text-gray-400 hover:text-status-danger"
-            title="Remover item"
-          >
+            title="Remover item" aria-label="Remover item">
             <Trash2 size={14} />
           </button>
         </div>
       </td>
+      )}
     </tr>
   );
 }

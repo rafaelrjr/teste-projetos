@@ -20,9 +20,11 @@ const STATUS_CYCLE: Record<string, 'atendido' | 'pendente' | 'nao_aplicavel'> = 
 export function RequirementList({
   requirements,
   projectId,
+  readOnly = false,
 }: {
   requirements: ProjectRequirement[];
   projectId: string;
+  readOnly?: boolean;
 }) {
   const [items, setItems] = useState(requirements);
   useEffect(() => setItems(requirements), [requirements]);
@@ -76,24 +78,30 @@ export function RequirementList({
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() => handleCycleStatus(req)}
-                title="Clique para alternar o status"
-                className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${config.bg} ${config.text} disabled:opacity-50`}
-              >
-                {config.label}
-              </button>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() => handleDelete(req)}
-                className="text-gray-400 hover:text-status-danger disabled:opacity-50"
-                title="Remover"
-              >
-                <Trash2 size={14} />
-              </button>
+              {readOnly ? (
+                <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${config.bg} ${config.text}`}>
+                  {config.label}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => handleCycleStatus(req)}
+                  title="Clique para alternar o status"
+                  className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${config.bg} ${config.text} disabled:opacity-50`} aria-label="Clique para alternar o status">
+                  {config.label}
+                </button>
+              )}
+              {!readOnly && (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => handleDelete(req)}
+                  className="text-gray-400 hover:text-status-danger disabled:opacity-50"
+                  title="Remover" aria-label="Remover">
+                  <Trash2 size={14} />
+                </button>
+              )}
             </div>
           </div>
         );

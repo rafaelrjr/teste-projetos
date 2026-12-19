@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useEscape } from '@/lib/hooks/use-escape';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Plus, FileSearch, LifeBuoy, FileText } from 'lucide-react';
@@ -50,6 +51,7 @@ export function NewProjectLauncher({
   autoOpen?: boolean;
 }) {
   const [mode, setMode] = useState<'closed' | 'ask' | 'wizard'>(autoOpen ? 'ask' : 'closed');
+  useEscape(mode === 'ask', () => setMode('closed'));
 
   return (
     <>

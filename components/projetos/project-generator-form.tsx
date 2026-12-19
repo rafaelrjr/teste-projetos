@@ -161,7 +161,7 @@ export function ProjectGeneratorForm({ categoryLabels }: { categoryLabels: Recor
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-600">Código interno do projeto</label>
-              <input
+              <input aria-label="Código interno do projeto"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="ex: 2026-020"
@@ -230,27 +230,27 @@ export function ProjectGeneratorForm({ categoryLabels }: { categoryLabels: Recor
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Valor disponível</label>
-          <input name="valor_disponivel" placeholder="ex: R$ 200.000" className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+          <input aria-label="Valor disponível" name="valor_disponivel" placeholder="ex: R$ 200.000" className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Quantidade aproximada de itens</label>
-          <input name="quantidade_aproximada" placeholder="ex: 10 equipamentos" className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+          <input aria-label="Quantidade aproximada de itens" name="quantidade_aproximada" placeholder="ex: 10 equipamentos" className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
         </div>
       </div>
 
       <div>
         <label className="mb-1 block text-xs font-medium text-gray-600">Objetivo pretendido</label>
-        <input name="objetivo" placeholder="ex: aquisição de equipamentos para enfermagem" className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+        <input aria-label="Objetivo pretendido" name="objetivo" placeholder="ex: aquisição de equipamentos para enfermagem" className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
       </div>
 
       <div>
         <label className="mb-1 block text-xs font-medium text-gray-600">Prioridades</label>
-        <input name="prioridades" placeholder="ex: segurança, conforto e atendimento" className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+        <input aria-label="Prioridades" name="prioridades" placeholder="ex: segurança, conforto e atendimento" className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
       </div>
 
       <div>
         <label className="mb-1 block text-xs font-medium text-gray-600">Público beneficiado</label>
-        <input name="publico_beneficiado" placeholder="ex: residentes da ILPI" className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+        <input aria-label="Público beneficiado" name="publico_beneficiado" placeholder="ex: residentes da ILPI" className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
       </div>
 
       {error && <p className="text-sm text-status-danger">{error}</p>}

@@ -1,6 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
+import { useEscape } from '@/lib/hooks/use-escape';
 
 // Moldura de "tela sobreposta" usada pelos assistentes (configuração inicial e
 // cadastro de projeto): fundo escurecido, barra de progresso e área de conteúdo
@@ -22,6 +23,7 @@ export function WizardModal({
   children: React.ReactNode;
   footer: React.ReactNode;
 }) {
+  useEscape(Boolean(onClose), () => onClose?.());
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"

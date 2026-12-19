@@ -121,7 +121,7 @@ export function PhotoUploadForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">Fotos (pode selecionar várias de uma vez)</label>
-          <input
+          <input aria-label="Fotos (pode selecionar várias de uma vez)"
             type="file"
             name="file"
             multiple
@@ -138,7 +138,7 @@ export function PhotoUploadForm({
 
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Momento</label>
-          <select
+          <select aria-label="Momento"
             name="context"
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
           >
@@ -152,7 +152,7 @@ export function PhotoUploadForm({
 
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Legenda (opcional — vale para todas as fotos)</label>
-          <input
+          <input aria-label="Legenda (opcional — vale para todas as fotos)"
             name="caption"
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
           />

@@ -118,22 +118,22 @@ export function UsersPanel({ users, currentUserId }: { users: Profile[]; current
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2">
               <label className="mb-1 block text-xs font-medium text-gray-600">Nome completo</label>
-              <input name="full_name" required className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+              <input aria-label="Nome completo" name="full_name" required className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
               {state.errors?.full_name && <p className="mt-1 text-xs text-status-danger">{state.errors.full_name[0]}</p>}
             </div>
             <div className="col-span-2">
               <label className="mb-1 block text-xs font-medium text-gray-600">E-mail</label>
-              <input name="email" type="email" required className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+              <input aria-label="E-mail" name="email" type="email" required className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
               {state.errors?.email && <p className="mt-1 text-xs text-status-danger">{state.errors.email[0]}</p>}
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-600">Senha provisória</label>
-              <input name="password" type="text" required minLength={8} className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+              <input aria-label="Senha provisória" name="password" type="text" required minLength={8} className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
               {state.errors?.password && <p className="mt-1 text-xs text-status-danger">{state.errors.password[0]}</p>}
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-600">Papel</label>
-              <select name="role" defaultValue="colaborador" className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm">
+              <select aria-label="Papel" name="role" defaultValue="colaborador" className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm">
                 <option value="colaborador">Colaborador</option>
                 <option value="gestor">Gestor</option>
                 <option value="admin">Administrador</option>

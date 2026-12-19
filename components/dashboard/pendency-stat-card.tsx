@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { useEscape } from '@/lib/hooks/use-escape';
 import { Bell, X } from 'lucide-react';
 import { PendencyList } from '@/components/projetos/pendency-list';
 import type { Pendency } from '@/lib/actions/pendencias';
 
 export function PendencyStatCard({ pendencies }: { pendencies: Pendency[] }) {
   const [open, setOpen] = useState(false);
+  useEscape(open, () => setOpen(false));
   const urgentCount = pendencies.filter((p) => p.severity === 'urgente').length;
 
   return (
@@ -33,6 +35,8 @@ export function PendencyStatCard({ pendencies }: { pendencies: Pendency[] }) {
       {open && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
           onClick={() => setOpen(false)}
         >
           <div

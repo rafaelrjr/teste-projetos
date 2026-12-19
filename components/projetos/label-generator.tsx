@@ -57,6 +57,7 @@ const STORAGE_KEY = 'peo-projetos:label-config';
 
 export function LabelGenerator({
   companyName,
+  publicPageEnabled,
   projectId,
   projectCode,
   projectTitle,
@@ -69,6 +70,7 @@ export function LabelGenerator({
   budgetItems,
 }: {
   companyName: string;
+  publicPageEnabled: boolean;
   projectId: string;
   projectCode: string;
   projectTitle: string;
@@ -184,6 +186,12 @@ export function LabelGenerator({
       </div>
 
       <div className="mx-auto max-w-5xl p-6 print:hidden">
+        {!publicPageEnabled && (
+          <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+            A página pública do QR Code está desligada neste projeto: quem escanear a etiqueta verá "página indisponível".
+            Ligue em Resumo, no cartão "Página pública do QR Code", antes de imprimir.
+          </p>
+        )}
         <div className="mb-6 rounded-2xl border border-gray-200 bg-white p-5">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-bold text-gray-900">Tamanho e modo de impressão</h2>
@@ -191,8 +199,7 @@ export function LabelGenerator({
               type="button"
               onClick={resetConfig}
               className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-700"
-              title="Restaurar configuração padrão"
-            >
+              title="Restaurar configuração padrão" aria-label="Restaurar configuração padrão">
               <RotateCcw size={12} />
               Restaurar padrão
             </button>
@@ -201,7 +208,7 @@ export function LabelGenerator({
           <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-600">Modo</label>
-              <select
+              <select aria-label="Modo"
                 value={config.printMode}
                 onChange={(e) => updateConfig('printMode', e.target.value as 'thermal' | 'grid')}
                 className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm"
@@ -212,7 +219,7 @@ export function LabelGenerator({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-600">Tamanho da etiqueta</label>
-              <select
+              <select aria-label="Tamanho da etiqueta"
                 value={config.presetIndex}
                 onChange={(e) => updateConfig('presetIndex', Number(e.target.value))}
                 className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm"
@@ -228,7 +235,7 @@ export function LabelGenerator({
               <div className="flex gap-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-gray-600">Largura (mm)</label>
-                  <input
+                  <input aria-label="Largura (mm)"
                     type="number"
                     value={config.customWidth}
                     onChange={(e) => updateConfig('customWidth', Number(e.target.value))}
@@ -237,7 +244,7 @@ export function LabelGenerator({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-gray-600">Altura (mm)</label>
-                  <input
+                  <input aria-label="Altura (mm)"
                     type="number"
                     value={config.customHeight}
                     onChange={(e) => updateConfig('customHeight', Number(e.target.value))}
@@ -299,7 +306,7 @@ export function LabelGenerator({
               <label className="mb-1 block text-xs font-medium text-gray-600">
                 Número de patrimônio inicial desta impressão
               </label>
-              <input
+              <input aria-label="Número de patrimônio inicial desta impressão"
                 type="number"
                 min={1}
                 value={startNumber}
@@ -325,7 +332,7 @@ export function LabelGenerator({
 
           <div className="mb-4">
             <label className="mb-1 block text-xs font-medium text-gray-600">Texto fixo (opcional)</label>
-            <input
+            <input aria-label="Texto fixo (opcional)"
               value={config.customText}
               onChange={(e) => updateConfig('customText', e.target.value)}
               className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm"

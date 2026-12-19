@@ -10,11 +10,13 @@ export function SupplierDocumentList({
   budgetItems,
   projectId,
   typeLabels,
+  readOnly = false,
 }: {
   documents: SupplierDocument[];
   budgetItems: BudgetItem[];
   projectId: string;
   typeLabels: Record<string, string>;
+  readOnly?: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -93,19 +95,19 @@ export function SupplierDocumentList({
                     onClick={() => handleDownload(doc)}
                     disabled={downloadingId === doc.id}
                     className="text-gray-500 hover:text-gray-900 disabled:opacity-50"
-                    title="Baixar"
-                  >
+                    title="Baixar" aria-label="Baixar">
                     <Download size={16} />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(doc)}
-                    disabled={isPending}
-                    className="text-gray-400 hover:text-status-danger disabled:opacity-50"
-                    title="Remover"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(doc)}
+                      disabled={isPending}
+                      className="text-gray-400 hover:text-status-danger disabled:opacity-50"
+                      title="Remover" aria-label="Remover">
+                      <Trash2 size={16} />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

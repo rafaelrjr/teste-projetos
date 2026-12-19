@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useEffect, useState, useId } from 'react';
 import { useRouter } from 'next/navigation';
 import { createProject, updateProject, type ProjectFormState } from '@/lib/actions/projetos';
 import type { Project } from '@/lib/types/projeto';
@@ -16,11 +16,13 @@ export function ProjectForm({
   fundingSources,
   statuses,
   termTypeOptions,
+  customFields = [],
   initialData,
 }: {
   fundingSources: Lookup[];
   statuses: Lookup[];
   termTypeOptions: Option[];
+  customFields?: Option[];
   initialData?: Project;
 }) {
   const isEditing = Boolean(initialData);
@@ -65,7 +67,7 @@ export function ProjectForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">Fonte de recurso</label>
-          <select
+          <select aria-label="Fonte de recurso"
             name="funding_source_id"
             value={fundingSourceId}
             onChange={(e) => setFundingSourceId(e.target.value)}
@@ -97,7 +99,7 @@ export function ProjectForm({
         <Field label="Nº do edital" name="edital_number" hint={hintOf('edital_number')} defaultValue={initialData?.edital_number ?? undefined} />
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">Tipo de termo</label>
-          <select
+          <select aria-label="Tipo de termo"
             name="term_type"
             defaultValue={initialData?.term_type ?? ''}
             className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none"
@@ -149,6 +151,14 @@ export function ProjectForm({
         </div>
       </div>
 
+      {customFields.length > 0 && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {customFields.map((f) => (
+            <Field key={f.value} label={f.label} name={`cf__${f.value}`} defaultValue={initialData?.custom_values?.[f.value] ?? undefined} />
+          ))}
+        </div>
+      )}
+
       <Field label="Observações" name="notes" hint={hintOf('notes')} as="textarea" defaultValue={initialData?.notes ?? undefined} />
 
       {state.message && (
@@ -193,11 +203,13 @@ function Field({
   error?: string[];
   as?: 'textarea';
 }) {
+  const id = useId();
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-gray-700">{label}</label>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-gray-700">{label}</label>
       {as === 'textarea' ? (
         <textarea
+          id={id}
           name={name}
           rows={3}
           defaultValue={defaultValue}
@@ -205,6 +217,7 @@ function Field({
         />
       ) : (
         <input
+          id={id}
           type={type}
           step={step}
           name={name}

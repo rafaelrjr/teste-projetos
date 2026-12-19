@@ -91,7 +91,7 @@ export function InvoiceForm({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">Fornecedor</label>
-          <input
+          <input aria-label="Fornecedor"
             name="supplier_name"
             required
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
@@ -103,7 +103,7 @@ export function InvoiceForm({
 
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">CNPJ/CPF (opcional)</label>
-          <input
+          <input aria-label="CNPJ/CPF (opcional)"
             name="supplier_document"
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
           />
@@ -111,7 +111,7 @@ export function InvoiceForm({
 
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Número da NF</label>
-          <input
+          <input aria-label="Número da NF"
             name="invoice_number"
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
           />
@@ -119,7 +119,7 @@ export function InvoiceForm({
 
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Data de emissão</label>
-          <input
+          <input aria-label="Data de emissão"
             name="issue_date"
             type="date"
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
@@ -141,7 +141,7 @@ export function InvoiceForm({
           <label className="mb-1 block text-xs font-medium text-gray-600">
             Arquivo da NF (PDF ou imagem, opcional)
           </label>
-          <input
+          <input aria-label="Arquivo da NF (PDF ou imagem, opcional)"
             type="file"
             name="file"
             accept=".pdf,.jpg,.jpeg,.png,.webp"
@@ -151,7 +151,7 @@ export function InvoiceForm({
 
         <div className="sm:col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">Observações</label>
-          <input
+          <input aria-label="Observações"
             name="notes"
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
           />

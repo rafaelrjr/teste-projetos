@@ -39,13 +39,13 @@ export function ChangePasswordForm() {
     <form onSubmit={handleSubmit} className="max-w-sm space-y-4">
       <div>
         <label className="mb-1 block text-sm font-medium text-gray-700">Nova senha</label>
-        <input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)}
+        <input aria-label="Nova senha" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)}
           className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none" />
         <p className="mt-1 text-xs text-gray-500">Mínimo de 8 caracteres.</p>
       </div>
       <div>
         <label className="mb-1 block text-sm font-medium text-gray-700">Repita a nova senha</label>
-        <input type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)}
+        <input aria-label="Repita a nova senha" type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)}
           className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none" />
       </div>
       {error && <p className="text-sm text-status-danger">{error}</p>}

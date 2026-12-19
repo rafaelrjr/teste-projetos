@@ -14,10 +14,12 @@ const config: Config = {
           border: '#2C3750',
           muted: '#8B96AA',
         },
+        // Cor da marca da instituição: vem de variáveis CSS definidas no layout
+        // (Configurações > Dados da instituição). Padrão: azul.
         brand: {
-          DEFAULT: '#3B82F6',
-          dark: '#2563EB',
-          50: '#EAF1FE',
+          DEFAULT: 'rgb(var(--brand) / <alpha-value>)',
+          dark: 'rgb(var(--brand-dark) / <alpha-value>)',
+          50: 'rgb(var(--brand-50) / <alpha-value>)',
         },
         status: {
           ok: '#16A76B',      // verde — conforme / em dia / pago

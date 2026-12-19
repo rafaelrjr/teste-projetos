@@ -38,7 +38,7 @@ export function RecoverPasswordForm() {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label className="mb-1 block text-sm font-medium text-gray-700">E-mail</label>
-        <input
+        <input aria-label="E-mail"
           type="email"
           required
           value={email}

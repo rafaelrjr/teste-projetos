@@ -16,11 +16,13 @@ export function PendencyList({
   emptyMessage = 'Nenhuma pendência encontrada. Tudo em dia! 🎉',
   showProjectCode = false,
   dismissible = false,
+  readOnly = false,
 }: {
   pendencies: Pendency[];
   emptyMessage?: string;
   showProjectCode?: boolean;
   dismissible?: boolean;
+  readOnly?: boolean;
 }) {
   const [items, setItems] = useState(pendencies);
   useEffect(() => setItems(pendencies), [pendencies]);
@@ -61,14 +63,13 @@ export function PendencyList({
             <span className={`whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-xs font-medium ${config.text}`}>
               {config.label}
             </span>
-            {dismissible && (
+            {dismissible && !readOnly && (
               <button
                 type="button"
                 disabled={isPending}
                 onClick={() => handleDismiss(p)}
                 className="shrink-0 text-gray-400 hover:text-status-danger disabled:opacity-50"
-                title="Dispensar este aviso — some daqui pra frente, mas o mesmo tipo de aviso continua valendo para outros itens"
-              >
+                title="Dispensar este aviso — some daqui pra frente, mas o mesmo tipo de aviso continua valendo para outros itens" aria-label="Dispensar este aviso — some daqui pra frente, mas o mesmo tipo de aviso continua valendo para outros itens">
                 <X size={14} />
               </button>
             )}

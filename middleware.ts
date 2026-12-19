@@ -36,6 +36,10 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith('/verificar') ||
     // Recuperação de senha: a pessoa ainda não está logada
     request.nextUrl.pathname.startsWith('/recuperar-senha') ||
+    // Cadastro de novas instituições e textos legais
+    request.nextUrl.pathname.startsWith('/cadastro') ||
+    request.nextUrl.pathname.startsWith('/termos') ||
+    request.nextUrl.pathname.startsWith('/privacidade') ||
     request.nextUrl.pathname.startsWith('/auth/') ||
     // Rotina de backup programado (a Vercel chama com a senha CRON_SECRET, conferida na própria rota)
     request.nextUrl.pathname.startsWith('/api/cron/');

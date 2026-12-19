@@ -23,7 +23,7 @@ export function DocumentUploadForm({ projectId, typeOptions }: { projectId: stri
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto]">
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Tipo de documento</label>
-          <select
+          <select aria-label="Tipo de documento"
             name="doc_type"
             required
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
@@ -38,7 +38,7 @@ export function DocumentUploadForm({ projectId, typeOptions }: { projectId: stri
 
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Arquivo</label>
-          <input
+          <input aria-label="Arquivo"
             type="file"
             name="file"
             required
@@ -60,7 +60,7 @@ export function DocumentUploadForm({ projectId, typeOptions }: { projectId: stri
 
       <div className="mt-2">
         <label className="mb-1 block text-xs font-medium text-gray-600">Observações (opcional)</label>
-        <input
+        <input aria-label="Observações (opcional)"
           type="text"
           name="notes"
           className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"

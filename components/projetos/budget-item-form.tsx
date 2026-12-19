@@ -56,7 +56,7 @@ export function BudgetItemForm({ projectId, categoryOptions }: { projectId: stri
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">Nome do item</label>
-          <input
+          <input aria-label="Nome do item"
             name="item_name"
             required
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
@@ -68,7 +68,7 @@ export function BudgetItemForm({ projectId, categoryOptions }: { projectId: stri
 
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Categoria</label>
-          <select
+          <select aria-label="Categoria"
             name="category"
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
           >
@@ -82,7 +82,7 @@ export function BudgetItemForm({ projectId, categoryOptions }: { projectId: stri
 
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Unidade</label>
-          <input
+          <input aria-label="Unidade"
             name="unit"
             placeholder="un, kg, m²..."
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
@@ -91,7 +91,7 @@ export function BudgetItemForm({ projectId, categoryOptions }: { projectId: stri
 
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Quantidade prevista</label>
-          <input
+          <input aria-label="Quantidade prevista"
             name="quantity_planned"
             type="number"
             step="0.01"
@@ -113,7 +113,7 @@ export function BudgetItemForm({ projectId, categoryOptions }: { projectId: stri
 
         <div className="col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">Observações (opcional)</label>
-          <input
+          <input aria-label="Observações (opcional)"
             name="notes"
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
           />

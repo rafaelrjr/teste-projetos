@@ -2,10 +2,12 @@
 
 import { useState } from 'react';
 import { History, X } from 'lucide-react';
+import { useEscape } from '@/lib/hooks/use-escape';
 
 // O histórico do projeto não aparece sozinho: fica atrás deste botão.
 export function ProjectHistoryButton({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  useEscape(open, () => setOpen(false));
 
   return (
     <>
