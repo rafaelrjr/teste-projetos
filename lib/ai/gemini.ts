@@ -53,3 +53,24 @@ export function parseJsonResponse<T>(text: string): T {
   const cleaned = text.replace(/```json|```/g, '').trim();
   return JSON.parse(cleaned) as T;
 }
+
+// Mensagem amigável para qualquer falha na chamada da IA.
+export function friendlyAiError(err: unknown): string {
+  const message = err instanceof Error ? err.message : '';
+  console.error('[ia]', message);
+  const lower = message.toLowerCase();
+  if (message.includes('GEMINI_API_KEY')) return 'O recurso de IA não está disponível no momento. Fale com o administrador do sistema.';
+  if (message.includes('503') || lower.includes('overloaded') || lower.includes('high demand')) {
+    return 'O serviço de IA está com alta demanda. Aguarde um minuto e tente de novo.';
+  }
+  if (message.includes('429') || lower.includes('quota') || lower.includes('rate')) {
+    return 'O limite de uso da IA foi atingido. Tente novamente mais tarde.';
+  }
+  if (lower.includes('safety') || lower.includes('blocked') || lower.includes('candidate')) {
+    return 'A IA não conseguiu analisar este documento. Tente com outro arquivo.';
+  }
+  if (lower.includes('json') || lower.includes('unexpected token')) {
+    return 'A IA devolveu uma resposta incompleta. Tente novamente.';
+  }
+  return 'Não foi possível usar a IA agora. Tente novamente em instantes.';
+}

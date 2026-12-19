@@ -1,8 +1,11 @@
 'use server';
 
+import { friendlyError } from '@/lib/utils/errors';
+import { normalizeCandidates } from '@/lib/ai/normalize';
+import { reserveAiUse, AI_FILE_LIMIT_BYTES } from '@/lib/ai/usage';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { createClient } from '@/lib/supabase/server';
-import { getGeminiModel, parseJsonResponse, generateContentWithRetry } from '@/lib/ai/gemini';
+import { getGeminiModel, parseJsonResponse, generateContentWithRetry, friendlyAiError } from '@/lib/ai/gemini';
 import { revalidatePath } from 'next/cache';
 import { getInstitutionDescription } from '@/lib/ai/institution';
 
@@ -55,6 +58,11 @@ export async function analyzeDocumentWithAI(documentId: string): Promise<Analysi
   const { data: fileBlob, error: downloadError } = await supabase.storage.from(BUCKET).download(doc.file_path);
   if (downloadError || !fileBlob) return { error: 'Não foi possível baixar o arquivo para análise.' };
 
+  if (fileBlob.size > AI_FILE_LIMIT_BYTES) return { error: 'O PDF é grande demais para a análise (limite de 20 MB).' };
+
+  const usage = await reserveAiUse('analise');
+  if (usage.error) return { error: usage.error };
+
   const arrayBuffer = await fileBlob.arrayBuffer();
   const base64 = Buffer.from(arrayBuffer).toString('base64');
 
@@ -66,22 +74,15 @@ export async function analyzeDocumentWithAI(documentId: string): Promise<Analysi
     ]);
 
     const text = result.response.text();
-    const candidates = parseJsonResponse<RequirementCandidate[]>(text);
-
-    if (!Array.isArray(candidates)) {
+    const rawCandidates = parseJsonResponse<unknown>(text);
+    if (!Array.isArray(rawCandidates)) {
       return { error: 'A IA retornou um formato inesperado. Tente novamente.' };
     }
+    const candidates = normalizeCandidates(rawCandidates);
 
     return { candidates };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Erro desconhecido';
-    const isOverloaded = message.includes('503') || message.includes('overloaded') || message.includes('high demand');
-    if (isOverloaded) {
-      return {
-        error: 'O serviço de IA (Google Gemini) está com alta demanda no momento — já tentamos algumas vezes automaticamente. Aguarde um minuto e tente de novo.',
-      };
-    }
-    return { error: `Erro ao analisar o documento com IA: ${message}` };
+    return { error: friendlyAiError(err) };
   }
 }
 
@@ -90,6 +91,10 @@ export async function saveSelectedRequirements(
   documentId: string,
   selected: RequirementCandidate[]
 ): Promise<{ error?: string; message?: string }> {
+  if (!(await currentUserIsStaff())) {
+    return { error: 'Seu perfil não permite alterar este projeto. Peça ao administrador ou gestor da sua instituição.' };
+  }
+  selected = normalizeCandidates(selected);
   if (selected.length === 0) return { error: 'Selecione ao menos um item para salvar.' };
 
   const supabase = await createClient();
@@ -105,7 +110,7 @@ export async function saveSelectedRequirements(
   }));
 
   const { error } = await supabase.from('project_requirements').insert(rows);
-  if (error) return { error: `Erro ao salvar requisitos: ${error.message}` };
+  if (error) return { error: `Erro ao salvar requisitos: ${friendlyError(error)}` };
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: `${selected.length} requisito(s) salvos.` };

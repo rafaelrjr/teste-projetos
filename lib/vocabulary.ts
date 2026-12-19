@@ -2,7 +2,7 @@
 // Este arquivo é "puro" (sem acesso a banco) — pode ser usado em Server e Client
 // Components. A leitura/gravação está em lib/actions/vocabulario.ts.
 
-export type VocabKind = 'term_type' | 'budget_category' | 'document_type' | 'supplier_document_type';
+export type VocabKind = 'term_type' | 'budget_category' | 'document_type' | 'supplier_document_type' | 'project_field';
 
 export type VocabItem = {
   id: string;
@@ -33,6 +33,11 @@ export const VOCAB_SECTIONS: { kind: VocabKind; title: string; hint: string }[] 
     kind: 'supplier_document_type',
     title: 'Tipos de documento de fornecedor',
     hint: 'Documentos de regularidade e cotação dos fornecedores (ex: Orçamento, CND Federal).',
+  },
+  {
+    kind: 'project_field',
+    title: 'Campos extras do projeto',
+    hint: 'Informações adicionais que sua instituição quer registrar em cada projeto (ex: Nº do SEI, Público-alvo, Município de execução). Aparecem como campos de texto no cadastro do projeto.',
   },
 ];
 
@@ -76,6 +81,7 @@ export const DEFAULT_LABELS: Record<VocabKind, Record<string, string>> = {
     contrato_social: 'Contrato Social / Cartão CNPJ',
     outro: 'Outro',
   },
+  project_field: {},
 };
 
 // chave -> rótulo (inclui itens desativados, para registros antigos continuarem legíveis)
@@ -92,4 +98,22 @@ export function vocabOptions(items: VocabItem[], kind: VocabKind, currentKey?: s
     .filter((it) => it.kind === kind && (it.active || it.key === currentKey))
     .sort((a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label))
     .map((it) => ({ value: it.key, label: it.label }));
+}
+
+// Campos extras do projeto para o formulário: os ativos, mais os desativados que
+// este projeto já preencheu (para não perder o valor ao editar).
+export function customFieldOptions(items: VocabItem[], values?: Record<string, string> | null) {
+  return items
+    .filter((it) => it.kind === 'project_field' && (it.active || (values && values[it.key])))
+    .sort((a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label))
+    .map((it) => ({ value: it.key, label: it.label }));
+}
+
+// Pares rótulo/valor dos campos extras preenchidos (para tela e relatórios).
+export function customFieldRows(items: VocabItem[], values?: Record<string, string> | null): [string, string][] {
+  if (!values) return [];
+  return items
+    .filter((it) => it.kind === 'project_field' && values[it.key])
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((it) => [it.label, values[it.key]] as [string, string]);
 }

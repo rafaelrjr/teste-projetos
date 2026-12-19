@@ -1,9 +1,11 @@
 'use server';
 
+import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { checkLimit, requireFeature } from '@/lib/billing/entitlements';
 
 const projectBaseSchema = z.object({
   code: z.string().min(1, 'Código é obrigatório'),
@@ -58,6 +60,19 @@ function sanitizeForDb(data: z.infer<typeof projectSchema>) {
   return sanitized;
 }
 
+// Campos extras da instituição: chegam como cf__<chave> no formulário.
+function collectCustomValues(formData: FormData): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of formData.entries()) {
+    if (!k.startsWith('cf__') || typeof v !== 'string') continue;
+    const key = k.slice(4);
+    if (!/^[a-z0-9_]{1,48}$/.test(key)) continue;
+    const val = v.trim().slice(0, 500);
+    if (val) out[key] = val;
+  }
+  return out;
+}
+
 export type ProjectFormState = {
   errors?: Record<string, string[]>;
   message?: string;
@@ -87,10 +102,15 @@ export async function createProject(
     return { message: 'Seu perfil não permite cadastrar projetos. Peça ao administrador ou gestor da sua instituição.' };
   }
 
+  const limit = await checkLimit('active_projects');
+  if (limit.error) return { message: limit.error };
+  const allowExtras = !(await requireFeature('custom_fields')).error;
+
   const { data: created, error } = await supabase
     .from('projects')
     .insert({
       ...sanitizeForDb(parsed.data),
+      ...(allowExtras ? { custom_values: collectCustomValues(formData) } : {}),
       created_by: user?.id ?? null,
     })
     .select('id')
@@ -101,7 +121,7 @@ export async function createProject(
     return {
       message: duplicate
         ? 'Erro ao criar projeto: já existe um projeto com esse código interno. Escolha outro código.'
-        : `Erro ao criar projeto: ${error?.message ?? 'desconhecido'}`,
+        : `Erro ao criar projeto: ${friendlyError(error)}`,
     };
   }
 
@@ -125,7 +145,10 @@ export async function updateProject(
   const supabase = await createClient();
   const { data: updated, error } = await supabase
     .from('projects')
-    .update(sanitizeForDb(parsed.data))
+    .update({
+      ...sanitizeForDb(parsed.data),
+      ...(!(await requireFeature('custom_fields')).error ? { custom_values: collectCustomValues(formData) } : {}),
+    })
     .eq('id', projectId)
     .select('id');
 
@@ -250,7 +273,7 @@ export async function advancePatrimonyNumber(projectId: string, newNext: number)
   }
 
   const { error } = await supabase.from('projects').update({ next_patrimony_number: newNext }).eq('id', projectId);
-  if (error) return { error: `Erro ao salvar numeração: ${error.message}` };
+  if (error) return { error: `Erro ao salvar numeração: ${friendlyError(error)}` };
 
   return { message: 'Numeração atualizada.' };
 }

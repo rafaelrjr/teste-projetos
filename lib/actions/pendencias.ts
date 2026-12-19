@@ -1,7 +1,12 @@
 'use server';
 
+import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
+import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
+
+const NO_PERMISSION =
+  'Seu perfil não permite alterar este projeto. Peça ao administrador ou gestor da sua instituição.';
 
 export type Pendency = {
   id: string;
@@ -48,7 +53,7 @@ export async function getProjectChecklist(projectId: string): Promise<Pendency[]
 
   const [{ data: project }, { data: budgetItems }, { data: invoices }, { data: photos }, { data: bankStatements }, { data: requirements }, dismissedKeys] =
     await Promise.all([
-      supabase.from('projects').select('code, end_date, project_statuses(name)').eq('id', projectId).single(),
+      supabase.from('projects').select('code, end_date, project_statuses(name, is_closed)').eq('id', projectId).single(),
       supabase.from('budget_items').select('id, item_name, quantity_executed').eq('project_id', projectId),
       supabase.from('invoices').select('id, payment_status, supplier_name').eq('project_id', projectId),
       supabase.from('project_photos').select('id, budget_item_ids').eq('project_id', projectId),
@@ -58,8 +63,8 @@ export async function getProjectChecklist(projectId: string): Promise<Pendency[]
     ]);
 
   const pendencies: Pendency[] = [];
-  const statusName = (project?.project_statuses as unknown as { name: string } | null)?.name;
-  const isActive = statusName && !['Encerrado', 'Cancelado'].includes(statusName);
+  const status = project?.project_statuses as unknown as { name: string; is_closed: boolean } | null;
+  const isActive = !!status && !status.is_closed;
 
   // Vigência do projeto
   if (isActive && project?.end_date) {
@@ -142,13 +147,13 @@ export async function getGlobalPendencies(limit = 6): Promise<Pendency[]> {
   const supabase = await createClient();
 
   const [{ data: projects }, dismissedKeys] = await Promise.all([
-    supabase.from('projects').select('id, code, end_date, project_statuses(name)'),
+    supabase.from('projects').select('id, code, end_date, project_statuses(name, is_closed)'),
     getDismissedKeys(supabase),
   ]);
 
   const activeProjects = (projects ?? []).filter((p) => {
-    const statusName = (p.project_statuses as unknown as { name: string } | null)?.name;
-    return statusName && !['Encerrado', 'Cancelado'].includes(statusName);
+    const status = p.project_statuses as unknown as { name: string; is_closed: boolean } | null;
+    return !!status && !status.is_closed;
   });
 
   const pendencies: Pendency[] = [];
@@ -205,6 +210,8 @@ export async function getGlobalPendencies(limit = 6): Promise<Pendency[]> {
 // Dispensar / restaurar avisos individuais
 // ---------------------------------------------------------------------
 export async function dismissPendency(projectId: string, pendencyKey: string) {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -214,7 +221,7 @@ export async function dismissPendency(projectId: string, pendencyKey: string) {
     .from('dismissed_pendencies')
     .upsert({ project_id: projectId, pendency_key: pendencyKey, dismissed_by: user?.id ?? null }, { onConflict: 'project_id,pendency_key' });
 
-  if (error) return { error: `Erro ao dispensar aviso: ${error.message}` };
+  if (error) return { error: `Erro ao dispensar aviso: ${friendlyError(error)}` };
 
   revalidatePath(`/projetos/${projectId}`);
   revalidatePath('/dashboard');
@@ -234,10 +241,13 @@ export async function listDismissedPendencies(projectId: string) {
 }
 
 export async function restorePendency(dismissedId: string, projectId: string) {
-  const supabase = await createClient();
-  const { error } = await supabase.from('dismissed_pendencies').delete().eq('id', dismissedId);
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
 
-  if (error) return { error: `Erro ao restaurar aviso: ${error.message}` };
+  const supabase = await createClient();
+  const { data: removed, error } = await supabase.from('dismissed_pendencies').delete().eq('id', dismissedId).select('id');
+
+  if (error) return { error: `Erro ao restaurar aviso: ${friendlyError(error)}` };
+  if (!removed || removed.length === 0) return { error: NO_PERMISSION };
 
   revalidatePath(`/projetos/${projectId}`);
   revalidatePath('/dashboard');

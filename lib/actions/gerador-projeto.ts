@@ -1,8 +1,12 @@
 'use server';
 
+import { friendlyError } from '@/lib/utils/errors';
+import { checkLimit } from '@/lib/billing/entitlements';
+import { reserveAiUse, AI_FILE_LIMIT_BYTES, AI_MAX_FILES } from '@/lib/ai/usage';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { createClient } from '@/lib/supabase/server';
-import { getGeminiModel, parseJsonResponse, generateContentWithRetry } from '@/lib/ai/gemini';
+import { getGeminiModel, parseJsonResponse, generateContentWithRetry, friendlyAiError } from '@/lib/ai/gemini';
+import { normalizeDraft } from '@/lib/ai/normalize';
 import { getInstitutionDescription } from '@/lib/ai/institution';
 import { getVocabulary } from '@/lib/actions/vocabulario';
 
@@ -98,6 +102,16 @@ export async function generateProjectDraft(
     return { error: 'Anexe ao menos um documento (edital, termo de referência etc.) em PDF.' };
   }
 
+  if (validFiles.length > AI_MAX_FILES) {
+    return { error: `Envie no máximo ${AI_MAX_FILES} arquivos por vez.` };
+  }
+  if (validFiles.reduce((sum, f) => sum + f.size, 0) > AI_FILE_LIMIT_BYTES) {
+    return { error: 'Os arquivos somam mais de 20 MB. Envie PDFs menores ou menos arquivos.' };
+  }
+
+  const usage = await reserveAiUse('gerador');
+  if (usage.error) return { error: usage.error };
+
   const directives = {
     valorDisponivel: (formData.get('valor_disponivel') as string) || '',
     objetivo: (formData.get('objetivo') as string) || '',
@@ -130,17 +144,15 @@ export async function generateProjectDraft(
     const result = await generateContentWithRetry(model, parts);
     const text = result.response.text();
 
-    const parsed = parseJsonResponse<{ draft: ProjectDraft; warnings: string[] }>(text);
-    return { draft: parsed.draft, warnings: parsed.warnings ?? [] };
+    const parsed = parseJsonResponse<{ draft: unknown; warnings: unknown }>(text);
+    const draft = normalizeDraft(parsed?.draft);
+    if (!draft) return { error: 'A IA devolveu um rascunho incompleto. Tente novamente ou use outros documentos.' };
+    const warnings = Array.isArray(parsed.warnings)
+      ? parsed.warnings.filter((w): w is string => typeof w === 'string').map((w) => w.slice(0, 500)).slice(0, 20)
+      : [];
+    return { draft, warnings };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Erro desconhecido';
-    const isOverloaded = message.includes('503') || message.includes('overloaded') || message.includes('high demand');
-    if (isOverloaded) {
-      return {
-        error: 'O serviço de IA (Google Gemini) está com alta demanda no momento — já tentamos algumas vezes automaticamente. Aguarde um minuto e tente de novo.',
-      };
-    }
-    return { error: `Erro ao gerar rascunho com IA: ${message}` };
+    return { error: friendlyAiError(err) };
   }
 }
 
@@ -198,6 +210,20 @@ export async function createProjectFromDraft(
   year: number,
   selectedBudgetItems: PlanoAplicacaoItem[]
 ): Promise<{ error?: string; projectId?: string }> {
+  if (!(await currentUserIsStaff())) {
+    return { error: 'Seu perfil não permite cadastrar projetos. Peça ao administrador ou gestor.' };
+  }
+  const projectLimit = await checkLimit('active_projects');
+  if (projectLimit.error) return { error: projectLimit.error };
+  // O rascunho vem do navegador: confere tudo de novo antes de gravar.
+  const safeDraft = normalizeDraft(draft);
+  if (!safeDraft) return { error: 'Rascunho inválido. Gere o projeto novamente.' };
+  draft = safeDraft;
+  code = (code ?? '').trim().slice(0, 50);
+  if (!code) return { error: 'Informe o código do projeto.' };
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) return { error: 'Ano inválido.' };
+  warnings = (Array.isArray(warnings) ? warnings : []).filter((w) => typeof w === 'string').map((w) => w.slice(0, 500)).slice(0, 20);
+  selectedBudgetItems = normalizeDraft({ ...safeDraft, plano_aplicacao: selectedBudgetItems })?.plano_aplicacao ?? [];
   const supabase = await createClient();
   const {
     data: { user },
@@ -239,7 +265,7 @@ export async function createProjectFromDraft(
     .single();
 
   if (error || !project) {
-    return { error: `Erro ao criar projeto: ${error?.message ?? 'desconhecido'}` };
+    return { error: `Erro ao criar projeto: ${friendlyError(error)}` };
   }
 
   if (selectedBudgetItems.length > 0) {
@@ -255,7 +281,7 @@ export async function createProjectFromDraft(
       // O projeto já foi criado — não desfaz, só avisa que os itens não entraram.
       return {
         projectId: project.id,
-        error: `Projeto criado, mas houve erro ao adicionar os itens de orçamento sugeridos: ${itemsError.message}. Adicione-os manualmente na página do projeto.`,
+        error: `Projeto criado, mas houve erro ao adicionar os itens de orçamento sugeridos: ${friendlyError(itemsError)}. Adicione-os manualmente na página do projeto.`,
       };
     }
   }

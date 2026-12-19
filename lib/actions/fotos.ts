@@ -1,8 +1,13 @@
 'use server';
 
+import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
+import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
 import type { ProjectPhoto, ProjectPhotoWithUrl } from '@/lib/types/projeto';
+
+const NO_PERMISSION =
+  'Seu perfil não permite alterar este projeto. Peça ao administrador ou gestor da sua instituição.';
 
 const BUCKET = 'project-documents'; // mesmo bucket, subpasta /photos
 const MAX_FILE_SIZE_MB = 10;
@@ -17,6 +22,8 @@ export async function uploadProjectPhoto(
   _prevState: PhotoFormState,
   formData: FormData
 ): Promise<PhotoFormState> {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const projectId = formData.get('project_id') as string;
   const caption = (formData.get('caption') as string) || null;
   const context = (formData.get('context') as string) || 'sem_contexto';
@@ -52,7 +59,7 @@ export async function uploadProjectPhoto(
     upsert: false,
   });
 
-  if (uploadError) return { error: `Erro ao enviar foto: ${uploadError.message}` };
+  if (uploadError) return { error: `Erro ao enviar foto: ${friendlyError(uploadError)}` };
 
   // Envia o arquivo UMA vez, e cria UMA linha só no banco — mesmo que a
   // foto se refira a vários itens (ex: uma foto mostrando várias camas
@@ -68,7 +75,7 @@ export async function uploadProjectPhoto(
 
   if (dbError) {
     await supabase.storage.from(BUCKET).remove([filePath]);
-    return { error: `Erro ao registrar foto: ${dbError.message}` };
+    return { error: `Erro ao registrar foto: ${friendlyError(dbError)}` };
   }
 
   revalidatePath(`/projetos/${projectId}`);
@@ -76,23 +83,33 @@ export async function uploadProjectPhoto(
 }
 
 export async function updatePhotoRelatedItems(photoId: string, projectId: string, budgetItemIds: string[]) {
-  const supabase = await createClient();
-  const { error } = await supabase.from('project_photos').update({ budget_item_ids: budgetItemIds }).eq('id', photoId);
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
 
-  if (error) return { error: `Erro ao atualizar itens relacionados: ${error.message}` };
+  const supabase = await createClient();
+  const { data: updated, error } = await supabase
+    .from('project_photos')
+    .update({ budget_item_ids: budgetItemIds })
+    .eq('id', photoId)
+    .select('id');
+
+  if (error) return { error: `Erro ao atualizar itens relacionados: ${friendlyError(error)}` };
+  if (!updated || updated.length === 0) return { error: NO_PERMISSION };
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Itens relacionados atualizados.' };
 }
 
 export async function deleteProjectPhoto(photoId: string, filePath: string, projectId: string) {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const supabase = await createClient();
 
   const { error: storageError } = await supabase.storage.from(BUCKET).remove([filePath]);
-  if (storageError) return { error: `Erro ao remover arquivo: ${storageError.message}` };
+  if (storageError) return { error: `Erro ao remover arquivo: ${friendlyError(storageError)}` };
 
-  const { error: dbError } = await supabase.from('project_photos').delete().eq('id', photoId);
-  if (dbError) return { error: `Erro ao remover registro: ${dbError.message}` };
+  const { data: removed, error: dbError } = await supabase.from('project_photos').delete().eq('id', photoId).select('id');
+  if (dbError) return { error: `Erro ao remover registro: ${friendlyError(dbError)}` };
+  if (!removed || removed.length === 0) return { error: NO_PERMISSION };
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Foto removida.' };
@@ -152,7 +169,7 @@ export async function getPhotoDownloadUrls(
     .in('id', photoIds)
     .order('uploaded_at', { ascending: true });
 
-  if (error) return { error: `Erro ao buscar as fotos: ${error.message}` };
+  if (error) return { error: `Erro ao buscar as fotos: ${friendlyError(error)}` };
   if (!photos || photos.length === 0) return { error: 'Nenhuma das fotos selecionadas foi encontrada.' };
 
   const { data: signed, error: signError } = await supabase.storage

@@ -1,8 +1,13 @@
 'use server';
 
+import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
+import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
 import type { SupplierDocument } from '@/lib/types/projeto';
+
+const NO_PERMISSION =
+  'Seu perfil não permite alterar este projeto. Peça ao administrador ou gestor da sua instituição.';
 
 const BUCKET = 'project-documents'; // mesmo bucket, subpasta /fornecedores
 
@@ -33,6 +38,8 @@ export async function uploadSupplierDocument(
   _prevState: SupplierDocumentFormState,
   formData: FormData
 ): Promise<SupplierDocumentFormState> {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const projectId = formData.get('project_id') as string;
   const budgetItemId = (formData.get('budget_item_id') as string) || null;
   const supplierName = (formData.get('supplier_name') as string)?.trim();
@@ -69,7 +76,7 @@ export async function uploadSupplierDocument(
   });
 
   if (uploadError) {
-    return { error: `Erro ao enviar o arquivo: ${uploadError.message}` };
+    return { error: `Erro ao enviar o arquivo: ${friendlyError(uploadError)}` };
   }
 
   const { error: dbError } = await supabase.from('supplier_documents').insert({
@@ -85,7 +92,7 @@ export async function uploadSupplierDocument(
 
   if (dbError) {
     await supabase.storage.from(BUCKET).remove([filePath]);
-    return { error: `Erro ao registrar o documento: ${dbError.message}` };
+    return { error: `Erro ao registrar o documento: ${friendlyError(dbError)}` };
   }
 
   revalidatePath(`/projetos/${projectId}`);
@@ -100,17 +107,20 @@ export async function getSupplierDocumentDownloadUrl(filePath: string): Promise<
 }
 
 export async function deleteSupplierDocument(documentId: string, filePath: string, projectId: string) {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const supabase = await createClient();
 
   const { error: storageError } = await supabase.storage.from(BUCKET).remove([filePath]);
   if (storageError) {
-    return { error: `Erro ao remover arquivo: ${storageError.message}` };
+    return { error: `Erro ao remover arquivo: ${friendlyError(storageError)}` };
   }
 
-  const { error: dbError } = await supabase.from('supplier_documents').delete().eq('id', documentId);
+  const { data: removed, error: dbError } = await supabase.from('supplier_documents').delete().eq('id', documentId).select('id');
   if (dbError) {
-    return { error: `Erro ao remover registro: ${dbError.message}` };
+    return { error: `Erro ao remover registro: ${friendlyError(dbError)}` };
   }
+  if (!removed || removed.length === 0) return { error: NO_PERMISSION };
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Documento removido.' };

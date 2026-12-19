@@ -5,11 +5,14 @@ export type ProjectStatus = {
   id: string;
   name: string;
   sort_order: number;
+  is_closed?: boolean;
+  is_running?: boolean;
 };
 
 export type FundingSource = {
   id: string;
   name: string;
+  report_template?: string | null;
 };
 
 export type Project = {
@@ -39,6 +42,7 @@ export type Project = {
   responsible_id: string | null;
   year: number;
   notes: string | null;
+  custom_values?: Record<string, string> | null;
   created_at: string;
   updated_at: string;
 };

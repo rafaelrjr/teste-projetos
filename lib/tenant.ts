@@ -18,6 +18,7 @@ export type Branding = {
   organization_id: string;
   company_name: string;
   logo_path: string | null;
+  brand_color: string | null;
 };
 
 export { PRODUCT_NAME };

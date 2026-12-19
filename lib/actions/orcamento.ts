@@ -1,8 +1,13 @@
 'use server';
 
+import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
+import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+
+const NO_PERMISSION =
+  'Seu perfil não permite alterar este projeto. Peça ao administrador ou gestor da sua instituição.';
 
 const budgetItemSchema = z.object({
   project_id: z.string().uuid(),
@@ -24,6 +29,8 @@ export async function createBudgetItem(
   _prevState: BudgetItemFormState,
   formData: FormData
 ): Promise<BudgetItemFormState> {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const raw = Object.fromEntries(formData.entries());
   const parsed = budgetItemSchema.safeParse(raw);
 
@@ -35,7 +42,7 @@ export async function createBudgetItem(
   const { error } = await supabase.from('budget_items').insert(parsed.data);
 
   if (error) {
-    return { error: `Erro ao cadastrar item: ${error.message}` };
+    return { error: `Erro ao cadastrar item: ${friendlyError(error)}` };
   }
 
   revalidatePath(`/projetos/${parsed.data.project_id}`);
@@ -61,6 +68,8 @@ export async function updateBudgetItem(
   _prevState: BudgetItemFormState,
   formData: FormData
 ): Promise<BudgetItemFormState> {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const raw = Object.fromEntries(formData.entries());
   const parsed = updateItemSchema.safeParse(raw);
 
@@ -69,7 +78,7 @@ export async function updateBudgetItem(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('budget_items')
     .update({
       item_name: parsed.data.item_name,
@@ -78,23 +87,28 @@ export async function updateBudgetItem(
       quantity_planned: parsed.data.quantity_planned,
       unit_value_planned: parsed.data.unit_value_planned,
     })
-    .eq('id', parsed.data.item_id);
+    .eq('id', parsed.data.item_id)
+    .select('id');
 
   if (error) {
-    return { error: `Erro ao editar item: ${error.message}` };
+    return { error: `Erro ao editar item: ${friendlyError(error)}` };
   }
+  if (!updated || updated.length === 0) return { error: NO_PERMISSION };
 
   revalidatePath(`/projetos/${parsed.data.project_id}`);
   return { message: 'Item atualizado.' };
 }
 
 export async function deleteBudgetItem(itemId: string, projectId: string) {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const supabase = await createClient();
-  const { error } = await supabase.from('budget_items').delete().eq('id', itemId);
+  const { data: removed, error } = await supabase.from('budget_items').delete().eq('id', itemId).select('id');
 
   if (error) {
-    return { error: `Erro ao remover item: ${error.message}` };
+    return { error: `Erro ao remover item: ${friendlyError(error)}` };
   }
+  if (!removed || removed.length === 0) return { error: NO_PERMISSION };
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Item removido.' };

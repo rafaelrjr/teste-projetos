@@ -1,8 +1,13 @@
 'use server';
 
+import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
+import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+
+const NO_PERMISSION =
+  'Seu perfil não permite alterar este projeto. Peça ao administrador ou gestor da sua instituição.';
 
 const BUCKET = 'project-documents'; // mesmo bucket, subpasta /statements
 const MAX_FILE_SIZE_MB = 10;
@@ -36,6 +41,8 @@ export async function uploadBankStatement(
   _prevState: BankFormState,
   formData: FormData
 ): Promise<BankFormState> {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const raw = Object.fromEntries(formData.entries());
   const parsed = statementSchema.safeParse(raw);
   if (!parsed.success) {
@@ -72,7 +79,7 @@ export async function uploadBankStatement(
       contentType: file.type,
       upsert: false,
     });
-    if (uploadError) return { error: `Erro ao enviar arquivo: ${uploadError.message}` };
+    if (uploadError) return { error: `Erro ao enviar arquivo: ${friendlyError(uploadError)}` };
   }
 
   const { error: statementError } = await supabase.from('bank_statements').insert({
@@ -88,7 +95,7 @@ export async function uploadBankStatement(
 
   if (statementError) {
     if (filePath) await supabase.storage.from(BUCKET).remove([filePath]);
-    return { error: `Erro ao salvar: ${statementError.message}` };
+    return { error: `Erro ao salvar: ${friendlyError(statementError)}` };
   }
 
   revalidatePath(`/projetos/${parsed.data.project_id}`);
@@ -99,6 +106,8 @@ export async function updateBankStatementInfo(
   _prevState: BankFormState,
   formData: FormData
 ): Promise<BankFormState> {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const statementId = formData.get('statement_id') as string;
   const projectId = formData.get('project_id') as string;
   const bankName = (formData.get('bank_name') as string) || null;
@@ -106,12 +115,14 @@ export async function updateBankStatementInfo(
   const accountNumber = (formData.get('account_number') as string) || null;
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('bank_statements')
     .update({ bank_name: bankName, agency, account_number: accountNumber })
-    .eq('id', statementId);
+    .eq('id', statementId)
+    .select('id');
 
-  if (error) return { error: `Erro ao atualizar dados: ${error.message}` };
+  if (error) return { error: `Erro ao atualizar dados: ${friendlyError(error)}` };
+  if (!updated || updated.length === 0) return { error: NO_PERMISSION };
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Dados atualizados.' };
@@ -124,6 +135,8 @@ export async function attachStatementFile(
   _prevState: BankFormState,
   formData: FormData
 ): Promise<BankFormState> {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const statementId = formData.get('statement_id') as string;
   const projectId = formData.get('project_id') as string;
   const periodStart = formData.get('period_start') as string;
@@ -149,16 +162,27 @@ export async function attachStatementFile(
     contentType: file.type,
     upsert: false,
   });
-  if (uploadError) return { error: `Erro ao enviar arquivo: ${uploadError.message}` };
+  if (uploadError) return { error: `Erro ao enviar arquivo: ${friendlyError(uploadError)}` };
 
-  const { error } = await supabase
+  const { data: before } = await supabase.from('bank_statements').select('file_path').eq('id', statementId).maybeSingle();
+
+  const { data: updated, error } = await supabase
     .from('bank_statements')
     .update({ period_start: periodStart, period_end: periodEnd, file_path: filePath })
-    .eq('id', statementId);
+    .eq('id', statementId)
+    .select('id');
 
   if (error) {
     await supabase.storage.from(BUCKET).remove([filePath]);
-    return { error: `Erro ao anexar extrato: ${error.message}` };
+    return { error: `Erro ao anexar extrato: ${friendlyError(error)}` };
+  }
+  if (!updated || updated.length === 0) {
+    await supabase.storage.from(BUCKET).remove([filePath]);
+    return { error: NO_PERMISSION };
+  }
+
+  if (before?.file_path && before.file_path !== filePath) {
+    await supabase.storage.from(BUCKET).remove([before.file_path]);
   }
 
   revalidatePath(`/projetos/${projectId}`);
@@ -166,15 +190,18 @@ export async function attachStatementFile(
 }
 
 export async function deleteBankStatement(statementId: string, filePath: string | null, projectId: string) {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const supabase = await createClient();
 
   if (filePath) {
     const { error: storageError } = await supabase.storage.from(BUCKET).remove([filePath]);
-    if (storageError) return { error: `Erro ao remover arquivo: ${storageError.message}` };
+    if (storageError) return { error: `Erro ao remover arquivo: ${friendlyError(storageError)}` };
   }
 
-  const { error: dbError } = await supabase.from('bank_statements').delete().eq('id', statementId);
-  if (dbError) return { error: `Erro ao remover registro: ${dbError.message}` };
+  const { data: removed, error: dbError } = await supabase.from('bank_statements').delete().eq('id', statementId).select('id');
+  if (dbError) return { error: `Erro ao remover registro: ${friendlyError(dbError)}` };
+  if (!removed || removed.length === 0) return { error: NO_PERMISSION };
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Removido.' };

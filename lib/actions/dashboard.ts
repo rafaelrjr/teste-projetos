@@ -7,6 +7,7 @@ export type DashboardStats = {
   totalApprovedValue: number;
   totalExecutedValue: number;
   byStatus: { statusName: string; count: number }[];
+  runningCount: number;
   byFundingSource: { sourceName: string; count: number; value: number }[];
 };
 
@@ -15,7 +16,7 @@ export async function getDashboardStats(year: number): Promise<DashboardStats> {
 
   const { data: projects, error } = await supabase
     .from('projects')
-    .select('approved_value, funding_sources(name), project_statuses(name), budget_items(total_value_executed)')
+    .select('approved_value, funding_sources(name), project_statuses(name, is_running), budget_items(total_value_executed)')
     .eq('year', year);
 
   if (error) throw new Error(error.message);
@@ -37,7 +38,9 @@ export async function getDashboardStats(year: number): Promise<DashboardStats> {
   const byStatusMap = new Map<string, number>();
   const byFundingMap = new Map<string, { count: number; value: number }>();
 
+  let runningCount = 0;
   for (const p of rows) {
+    if ((p.project_statuses as unknown as { is_running: boolean } | null)?.is_running) runningCount++;
     const statusName = (p.project_statuses as unknown as { name: string } | null)?.name ?? 'Sem status';
     byStatusMap.set(statusName, (byStatusMap.get(statusName) ?? 0) + 1);
 
@@ -53,6 +56,7 @@ export async function getDashboardStats(year: number): Promise<DashboardStats> {
     totalProjects,
     totalApprovedValue,
     totalExecutedValue,
+    runningCount,
     byStatus: Array.from(byStatusMap.entries()).map(([statusName, count]) => ({ statusName, count })),
     byFundingSource: Array.from(byFundingMap.entries()).map(([sourceName, v]) => ({
       sourceName,

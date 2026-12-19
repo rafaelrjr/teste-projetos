@@ -1,8 +1,13 @@
 'use server';
 
+import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
+import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+
+const NO_PERMISSION =
+  'Seu perfil não permite alterar este projeto. Peça ao administrador ou gestor da sua instituição.';
 
 const BUCKET = 'project-documents'; // mesmo bucket da Fase 1, subpasta /invoices
 const MAX_FILE_SIZE_MB = 10;
@@ -32,7 +37,7 @@ async function uploadFileOrNull(
     upsert: false,
   });
 
-  if (error) return { path: null, error: `Erro ao enviar arquivo: ${error.message}` };
+  if (error) return { path: null, error: `Erro ao enviar arquivo: ${friendlyError(error)}` };
   return { path: filePath };
 }
 
@@ -88,7 +93,7 @@ async function resolveBudgetItemId(
     .single();
 
   if (error || !newItem) {
-    return { error: `Erro ao criar item "${item.new_item_name}": ${error?.message ?? 'desconhecido'}` };
+    return { error: `Erro ao criar item "${item.new_item_name}": ${friendlyError(error)}` };
   }
 
   return { id: newItem.id };
@@ -116,6 +121,8 @@ export async function createInvoice(
   _prevState: InvoiceFormState,
   formData: FormData
 ): Promise<InvoiceFormState> {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const raw = Object.fromEntries(formData.entries());
   const parsed = invoiceSchema.safeParse(raw);
 
@@ -153,7 +160,7 @@ export async function createInvoice(
 
   if (error || !invoice) {
     if (filePath) await supabase.storage.from(BUCKET).remove([filePath]);
-    return { error: `Erro ao cadastrar nota fiscal: ${error?.message ?? 'desconhecido'}` };
+    return { error: `Erro ao cadastrar nota fiscal: ${friendlyError(error)}` };
   }
 
   if (items.length > 0) {
@@ -174,7 +181,7 @@ export async function createInvoice(
     const { error: itemsError } = await supabase.from('invoice_items').insert(rows);
     if (itemsError) {
       return {
-        error: `Nota fiscal cadastrada, mas houve erro ao vincular os itens: ${itemsError.message}. Vincule manualmente pela lista.`,
+        error: `Nota fiscal cadastrada, mas houve erro ao vincular os itens: ${friendlyError(itemsError)}. Vincule manualmente pela lista.`,
       };
     }
   }
@@ -190,6 +197,8 @@ export async function addInvoiceItem(
   projectId: string,
   item: InvoiceItemInput
 ): Promise<InvoiceFormState> {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const supabase = await createClient();
 
   const resolved = await resolveBudgetItemId(supabase, projectId, item);
@@ -205,17 +214,20 @@ export async function addInvoiceItem(
     total_value: item.quantity * item.unit_value,
   });
 
-  if (error) return { error: `Erro ao vincular item: ${error.message}` };
+  if (error) return { error: `Erro ao vincular item: ${friendlyError(error)}` };
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Item vinculado.' };
 }
 
 export async function removeInvoiceItem(invoiceItemId: string, projectId: string) {
-  const supabase = await createClient();
-  const { error } = await supabase.from('invoice_items').delete().eq('id', invoiceItemId);
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
 
-  if (error) return { error: `Erro ao remover vínculo: ${error.message}` };
+  const supabase = await createClient();
+  const { data: removed, error } = await supabase.from('invoice_items').delete().eq('id', invoiceItemId).select('id');
+
+  if (error) return { error: `Erro ao remover vínculo: ${friendlyError(error)}` };
+  if (!removed || removed.length === 0) return { error: NO_PERMISSION };
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Vínculo removido.' };
@@ -231,6 +243,8 @@ export async function markInvoiceAsPaid(
   _prevState: InvoiceFormState,
   formData: FormData
 ): Promise<InvoiceFormState> {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const raw = Object.fromEntries(formData.entries());
   const parsed = markPaidSchema.safeParse(raw);
 
@@ -249,17 +263,29 @@ export async function markInvoiceAsPaid(
   );
   if (uploadError) return { error: uploadError };
 
-  const { error } = await supabase
+  const { data: before } = await supabase.from('invoices').select('payment_proof_path').eq('id', parsed.data.invoice_id).maybeSingle();
+
+  const { data: updated, error } = await supabase
     .from('invoices')
     .update({
       payment_status: 'pago',
       payment_date: parsed.data.payment_date,
       ...(proofPath ? { payment_proof_path: proofPath } : {}),
     })
-    .eq('id', parsed.data.invoice_id);
+    .eq('id', parsed.data.invoice_id)
+    .select('id');
 
   if (error) {
-    return { error: `Erro ao registrar pagamento: ${error.message}` };
+    return { error: `Erro ao registrar pagamento: ${friendlyError(error)}` };
+  }
+  if (!updated || updated.length === 0) {
+    if (proofPath) await supabase.storage.from(BUCKET).remove([proofPath]);
+    return { error: NO_PERMISSION };
+  }
+
+  // Comprovante novo substituiu o antigo: apaga o arquivo antigo do Storage.
+  if (proofPath && before?.payment_proof_path && before.payment_proof_path !== proofPath) {
+    await supabase.storage.from(BUCKET).remove([before.payment_proof_path]);
   }
 
   revalidatePath(`/projetos/${parsed.data.project_id}`);
@@ -267,23 +293,37 @@ export async function markInvoiceAsPaid(
 }
 
 export async function revertInvoiceToPending(invoiceId: string, projectId: string) {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data: before } = await supabase.from('invoices').select('payment_proof_path').eq('id', invoiceId).maybeSingle();
+  const { data: updated, error } = await supabase
     .from('invoices')
     .update({ payment_status: 'pendente', payment_date: null, payment_proof_path: null })
-    .eq('id', invoiceId);
+    .eq('id', invoiceId)
+    .select('id');
 
-  if (error) return { error: `Erro ao reverter pagamento: ${error.message}` };
+  if (error) return { error: `Erro ao reverter pagamento: ${friendlyError(error)}` };
+  if (!updated || updated.length === 0) return { error: NO_PERMISSION };
+
+  if (before?.payment_proof_path) await supabase.storage.from(BUCKET).remove([before.payment_proof_path]);
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Pagamento revertido para pendente.' };
 }
 
 export async function deleteInvoice(invoiceId: string, projectId: string) {
-  const supabase = await createClient();
-  const { error } = await supabase.from('invoices').delete().eq('id', invoiceId);
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
 
-  if (error) return { error: `Erro ao remover nota fiscal: ${error.message}` };
+  const supabase = await createClient();
+  const { data: before } = await supabase.from('invoices').select('file_path, payment_proof_path').eq('id', invoiceId).maybeSingle();
+  const { data: removed, error } = await supabase.from('invoices').delete().eq('id', invoiceId).select('id');
+
+  if (error) return { error: `Erro ao remover nota fiscal: ${friendlyError(error)}` };
+  if (!removed || removed.length === 0) return { error: NO_PERMISSION };
+
+  const orphanFiles = [before?.file_path, before?.payment_proof_path].filter((x): x is string => Boolean(x));
+  if (orphanFiles.length > 0) await supabase.storage.from(BUCKET).remove(orphanFiles);
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Nota fiscal removida.' };
