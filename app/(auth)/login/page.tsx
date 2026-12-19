@@ -1,6 +1,8 @@
 import { getTenantBranding, PRODUCT_NAME } from '@/lib/tenant';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
 import { LoginForm } from '@/components/auth/login-form';
+import Link from 'next/link';
+import { signupEnabled } from '@/lib/legal';
 import { DemoAccounts } from '@/components/auth/demo-accounts';
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ instituicao?: string }> }) {
@@ -21,6 +23,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         logoUrl={logoUrl}
         organizationId={branding?.organization_id ?? null}
       />
+      {signupEnabled() && !branding && (
+        <p className="fixed inset-x-0 bottom-4 text-center text-sm text-gray-500">
+          Sua instituição ainda não usa o {PRODUCT_NAME}?{' '}
+          <Link href="/cadastro" className="font-medium text-brand-dark underline">Criar conta grátis</Link>
+        </p>
+      )}
       {demo && <DemoAccounts currentSlug={demoSlug} />}
     </>
   );

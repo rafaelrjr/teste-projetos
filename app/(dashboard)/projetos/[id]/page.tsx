@@ -3,7 +3,7 @@ import { resolvePhotoUrls } from '@/lib/actions/fotos';
 import { getProjectChecklist, listDismissedPendencies } from '@/lib/actions/pendencias';
 import { getProjectTimeline } from '@/lib/actions/timeline';
 import { getVocabulary } from '@/lib/actions/vocabulario';
-import { vocabLabels, vocabOptions } from '@/lib/vocabulary';
+import { vocabLabels, vocabOptions, customFieldRows } from '@/lib/vocabulary';
 import { StatusBadge } from '@/components/projetos/status-badge';
 import { DocumentUploadForm } from '@/components/projetos/document-upload-form';
 import { DocumentList } from '@/components/projetos/document-list';
@@ -27,6 +27,8 @@ import { AIAnalysisPanel } from '@/components/projetos/ai-analysis-panel';
 import { RequirementForm } from '@/components/projetos/requirement-form';
 import { DeleteProjectButton } from '@/components/projetos/delete-project-button';
 import { RequirementList } from '@/components/projetos/requirement-list';
+import { summarizeFinance, percentOf } from '@/lib/utils/financeiro';
+import { PublicVerificationCard } from '@/components/projetos/public-verification-card';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import Link from 'next/link';
 import { FileText, Tag, Pencil } from 'lucide-react';
@@ -62,6 +64,8 @@ export default async function ProjetoDetalhePage({
 
   if (!project) notFound();
 
+  const canEdit = await currentUserIsStaff();
+
   const budgetItems = (project.budget_items ?? []) as BudgetItem[];
   const documents = (project.project_documents ?? []) as ProjectDocument[];
   const requirements = (project.project_requirements ?? []) as ProjectRequirement[];
@@ -80,7 +84,10 @@ export default async function ProjetoDetalhePage({
   );
   const totalExecuted = budgetItems.reduce((sum, item) => sum + item.total_value_executed, 0);
 
-  const executedPct = project.approved_value > 0 ? Math.min(100, Math.floor((totalExecuted / project.approved_value) * 100)) : 0;
+  const fin = summarizeFinance(budgetItems, invoices);
+  const executedPctRaw = percentOf(totalExecuted, project.approved_value);
+  const executedPct = Math.min(100, executedPctRaw);
+  const customRows = customFieldRows(vocab, (project as { custom_values?: Record<string, string> | null }).custom_values);
   const checklistOf = (prefix: string) => checklist.filter((c) => c.id.startsWith(prefix)).length;
 
   const tabs: ProjectTab[] = [
@@ -90,22 +97,25 @@ export default async function ProjetoDetalhePage({
       alert: checklist.length,
       content: (
         <>
-          <section className="grid grid-cols-2 divide-gray-200 overflow-hidden rounded-lg border border-gray-200 bg-white md:grid-cols-4 md:divide-x">
+          <section className="overflow-hidden rounded-lg border border-gray-200 bg-white"><div className="-ml-px -mt-px grid grid-cols-2 md:grid-cols-3">
             {[
               ['Aprovado', formatCurrency(project.approved_value)],
               ['Orçado nos itens', formatCurrency(totalPlanned)],
-              ['Executado', formatCurrency(totalExecuted)],
-              ['Saldo', formatCurrency(project.approved_value - totalExecuted)],
+              ['Executado (lançado nas notas)', formatCurrency(totalExecuted)],
+              ['Pago', formatCurrency(fin.paid)],
+              ['A pagar', formatCurrency(fin.pending)],
+              ['Saldo (aprovado − executado)', formatCurrency(project.approved_value - totalExecuted)],
             ].map(([label, value], i) => (
-              <div key={label} className={`p-4 ${i >= 2 ? 'border-t border-gray-200 md:border-t-0' : ''} ${i % 2 === 1 ? 'border-l border-gray-200 md:border-l-0' : ''}`}>
+              <div key={label} className="border-l border-t border-gray-200 p-4">
                 <p className="text-xs text-gray-500">{label}</p>
                 <p className="mt-1 text-lg font-semibold tabular-nums text-gray-900">{value}</p>
               </div>
             ))}
-            <div className="col-span-2 border-t border-gray-200 px-4 py-3 md:col-span-4">
+            </div>
+            <div className="border-t border-gray-200 px-4 py-3">
               <div className="flex items-center justify-between text-xs text-gray-500">
                 <span>Executado em relação ao aprovado</span>
-                <span className="tabular-nums">{executedPct}%</span>
+                <span className="tabular-nums">{executedPctRaw}%</span>
               </div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100">
                 <div className="h-full rounded-full bg-brand" style={{ width: `${executedPct}%` }} />
@@ -113,9 +123,47 @@ export default async function ProjetoDetalhePage({
             </div>
           </section>
 
+          {customRows.length > 0 && (
+            <section className="rounded-lg border border-gray-200 bg-white p-4">
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                {customRows.map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-xs text-gray-500">{k}</dt>
+                    <dd className="text-sm text-gray-900">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
+          {(fin.overItems.length > 0 || fin.unlinkedCount > 0 || executedPctRaw > 100) && (
+            <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              {executedPctRaw > 100 && <p>O executado passou do valor aprovado do projeto.</p>}
+              {fin.overItems.length > 0 && (
+                <p>
+                  {fin.overItems.length === 1 ? '1 item passou' : `${fin.overItems.length} itens passaram`} da quantidade ou do valor previsto:{' '}
+                  {fin.overItems.slice(0, 3).map((i) => i.item_name).join(', ')}
+                  {fin.overItems.length > 3 ? '…' : ''}. Confira na aba Orçamento.
+                </p>
+              )}
+              {fin.unlinkedCount > 0 && (
+                <p>
+                  {fin.unlinkedCount === 1 ? '1 nota fiscal está' : `${fin.unlinkedCount} notas fiscais estão`} sem item vinculado e por isso não entra no "Executado". Vincule em Notas e fornecedores.
+                </p>
+              )}
+            </div>
+          )}
+
+          <PublicVerificationCard
+            projectId={project.id}
+            enabled={Boolean(project.public_verification_enabled)}
+            withFiles={Boolean(project.public_verification_files)}
+            readOnly={!canEdit}
+          />
+
           <Section title="O que falta neste projeto" description="Os avisos somem sozinhos quando a ação é feita.">
-            <PendencyList pendencies={checklist} dismissible />
-            <DismissedPendencies dismissed={dismissedPendencies} budgetItems={budgetItems} projectId={project.id} />
+            <PendencyList pendencies={checklist} dismissible={canEdit} readOnly={!canEdit} />
+            <DismissedPendencies dismissed={dismissedPendencies} budgetItems={budgetItems} projectId={project.id} readOnly={!canEdit} />
           </Section>
 
           {project.ai_draft && (
@@ -145,13 +193,14 @@ export default async function ProjetoDetalhePage({
         <Section
           title="Itens do orçamento"
           description="O que estava previsto e quanto já foi executado. A execução vem das notas fiscais."
-          action={<BudgetItemForm projectId={project.id} categoryOptions={vocabOptions(vocab, 'budget_category')} />}
+          action={canEdit ? <BudgetItemForm projectId={project.id} categoryOptions={vocabOptions(vocab, 'budget_category')} /> : undefined}
         >
           <BudgetItemList
             items={budgetItems}
             projectId={project.id}
             categoryLabels={vocabLabels(vocab, 'budget_category')}
             categoryOptions={vocabOptions(vocab, 'budget_category')}
+            readOnly={!canEdit}
           />
         </Section>
       ),
@@ -166,9 +215,10 @@ export default async function ProjetoDetalhePage({
           <Section
             title="Notas fiscais e pagamentos"
             description="Cadastre a nota, vincule os itens comprados e registre o pagamento."
-            action={<InvoiceForm projectId={project.id} budgetItems={budgetItems} />}
+            action={canEdit ? <InvoiceForm projectId={project.id} budgetItems={budgetItems} /> : undefined}
           >
-            <InvoiceList invoices={invoices} budgetItems={budgetItems} projectId={project.id} />
+            <InvoiceList invoices={invoices} budgetItems={budgetItems} projectId={project.id} readOnly={!canEdit} />
+            {canEdit && (
             <div className="mt-3">
               <ReceiptDeclarationForm
                 projectId={project.id}
@@ -177,21 +227,25 @@ export default async function ProjetoDetalhePage({
                 budgetItems={budgetItems}
               />
             </div>
+            )}
           </Section>
 
           <Section title="Documentos de fornecedores" description="Orçamentos, certidões (CNDs) e documentos de regularidade.">
-            <div className="mb-4">
-              <SupplierDocumentUploadForm
-                projectId={project.id}
-                budgetItems={budgetItems}
-                typeOptions={vocabOptions(vocab, 'supplier_document_type')}
-              />
-            </div>
+            {canEdit && (
+              <div className="mb-4">
+                <SupplierDocumentUploadForm
+                  projectId={project.id}
+                  budgetItems={budgetItems}
+                  typeOptions={vocabOptions(vocab, 'supplier_document_type')}
+                />
+              </div>
+            )}
             <SupplierDocumentList
               documents={supplierDocuments}
               budgetItems={budgetItems}
               projectId={project.id}
               typeLabels={vocabLabels(vocab, 'supplier_document_type')}
+              readOnly={!canEdit}
             />
           </Section>
         </>
@@ -207,13 +261,13 @@ export default async function ProjetoDetalhePage({
           <Section
             title="Fotos de comprovação"
             description="Mostram que o item foi recebido e está em uso."
-            action={<PhotoUploadForm projectId={project.id} budgetItems={budgetItems} />}
+            action={canEdit ? <PhotoUploadForm projectId={project.id} budgetItems={budgetItems} /> : undefined}
           >
-            <PhotoGallery photos={photos} budgetItems={budgetItems} projectId={project.id} projectCode={project.code} />
+            <PhotoGallery photos={photos} budgetItems={budgetItems} projectId={project.id} projectCode={project.code} readOnly={!canEdit} />
           </Section>
 
           <Section title="Extratos bancários" description="Contas do projeto e o extrato de cada período.">
-            <BankStatementsSection statements={bankStatements} projectId={project.id} />
+            <BankStatementsSection statements={bankStatements} projectId={project.id} readOnly={!canEdit} />
           </Section>
         </>
       ),
@@ -226,29 +280,31 @@ export default async function ProjetoDetalhePage({
       content: (
         <>
           <Section title="Documentos do projeto" description="Edital, termo, plano de trabalho e outros documentos que dão base ao projeto.">
-            <div className="mb-4">
-              <DocumentUploadForm projectId={project.id} typeOptions={vocabOptions(vocab, 'document_type')} />
-            </div>
-            <DocumentList documents={documents} projectId={project.id} typeLabels={vocabLabels(vocab, 'document_type')} />
+            {canEdit && (
+              <div className="mb-4">
+                <DocumentUploadForm projectId={project.id} typeOptions={vocabOptions(vocab, 'document_type')} />
+              </div>
+            )}
+            <DocumentList documents={documents} projectId={project.id} typeLabels={vocabLabels(vocab, 'document_type')} readOnly={!canEdit} />
           </Section>
 
           <Section
             title="Regras e requisitos"
             description="O que o edital ou o termo exige. Marque como atendido conforme for cumprindo."
-            action={<RequirementForm projectId={project.id} />}
+            action={canEdit ? <RequirementForm projectId={project.id} /> : undefined}
           >
-            <RequirementList requirements={requirements} projectId={project.id} />
+            <RequirementList requirements={requirements} projectId={project.id} readOnly={!canEdit} />
           </Section>
 
-          <Section title="Ler documento com IA" description="A IA sugere regras a partir de um PDF anexado. Você revisa antes de salvar.">
-            <AIAnalysisPanel projectId={project.id} documents={documents} />
-          </Section>
+          {canEdit && (
+            <Section title="Ler documento com IA" description="A IA sugere regras a partir de um PDF anexado. Você revisa antes de salvar.">
+              <AIAnalysisPanel projectId={project.id} documents={documents} />
+            </Section>
+          )}
         </>
       ),
     },
   ];
-
-  const canEdit = await currentUserIsStaff();
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -271,20 +327,24 @@ export default async function ProjetoDetalhePage({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/projetos/${project.id}/editar`}
-            className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-          >
-            <Pencil size={14} />
-            Editar
-          </Link>
-          <Link
-            href={`/etiquetas/${project.id}`}
-            className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-          >
-            <Tag size={14} />
-            Etiquetas
-          </Link>
+          {canEdit && (
+            <>
+              <Link
+                href={`/projetos/${project.id}/editar`}
+                className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              >
+                <Pencil size={14} />
+                Editar
+              </Link>
+              <Link
+                href={`/etiquetas/${project.id}`}
+                className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              >
+                <Tag size={14} />
+                Etiquetas
+              </Link>
+            </>
+          )}
           <Link
             href={`/relatorio/${project.id}?modo=resumido`}
             className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
@@ -301,10 +361,18 @@ export default async function ProjetoDetalhePage({
             <FileText size={14} />
             Relatório completo
           </Link>
+          <Link
+            href={`/prestacao-de-contas/${project.id}`}
+            className="flex items-center gap-1.5 rounded-md border border-brand bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-dark hover:bg-brand-50/70"
+            title="Documentos de prestação de contas no modelo do financiador"
+          >
+            <FileText size={14} />
+            Prestação de contas
+          </Link>
           <ProjectHistoryButton>
             <ProjectTimeline events={timeline} />
           </ProjectHistoryButton>
-          <DeleteProjectButton projectId={project.id} projectCode={project.code} />
+          {canEdit && <DeleteProjectButton projectId={project.id} projectCode={project.code} />}
         </div>
       </div>
 

@@ -4,6 +4,8 @@ import { Sidebar } from '@/components/layout/sidebar';
 import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
 import { getOrganizationSettings } from '@/lib/actions/configuracoes';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
+import { getEntitlements } from '@/lib/billing/entitlements';
+import { BillingBanner } from '@/components/billing/billing-banner';
 import { OnboardingWizard } from '@/components/configuracoes/onboarding-wizard';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -23,6 +25,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Assistente de configuração inicial: só para administradores, até concluírem.
   const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
   const showOnboarding = profile?.role === 'admin' && Boolean(orgSettings) && !orgSettings?.onboarding_completed_at;
+
+  const entitlements = await getEntitlements();
 
   async function signOut() {
     'use server';
@@ -47,6 +51,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </div>
       <OnboardingWizard show={showOnboarding} settings={orgSettings ?? null} />
       <main className="flex-1 p-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-16 md:p-8 md:pb-8">
+        <BillingBanner e={entitlements} isAdmin={profile?.role === 'admin'} />
         {children}
       </main>
     </div>

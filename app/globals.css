@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Cor da marca padrão (cada instituição pode trocar em Configurações). */
+:root {
+  --brand: 59 130 246;
+  --brand-dark: 47 106 214;
+  --brand-50: 234 241 254;
+}
+
 /* ===== Ajustes para funcionar bem no Safari do iPhone/iOS ===== */
 
 /* O Safari do iPhone dá zoom automático em qualquer campo de formulário

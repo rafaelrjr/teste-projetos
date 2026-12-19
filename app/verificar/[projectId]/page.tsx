@@ -64,7 +64,7 @@ export default async function VerificarProjetoPage({
     admin
       .from('projects')
       .select(
-        'organization_id, code, title, object, granting_partner, edital_number, parliamentary_amendment_number, term_type, term_number, tr_number, signature_date, start_date, end_date, approved_value, counterpart_value, year, funding_sources(name), project_statuses(name)'
+        'organization_id, public_verification_enabled, public_verification_files, code, title, object, granting_partner, edital_number, parliamentary_amendment_number, term_type, term_number, tr_number, signature_date, start_date, end_date, approved_value, counterpart_value, year, funding_sources(name), project_statuses(name)'
       )
       .eq('id', projectId)
       .single(),
@@ -91,7 +91,11 @@ export default async function VerificarProjetoPage({
     admin.from('project_requirements').select('id, description, category, status, source_reference').eq('project_id', projectId),
   ]);
 
-  if (!project) notFound();
+  // Só abre se a instituição ligou a página para este projeto (e a conta está ativa).
+  if (!project || !project.public_verification_enabled) notFound();
+  const { data: orgRow } = await admin.from('organizations').select('active').eq('id', project.organization_id).maybeSingle();
+  if (!orgRow?.active) notFound();
+  const showFiles = Boolean(project.public_verification_files);
 
   // Marca e listas de opções da organização DONA deste projeto (esta página é
   // pública e usa a chave de serviço, então a organização é sempre derivada do
@@ -115,12 +119,14 @@ export default async function VerificarProjetoPage({
 
   // Gera links de download temporários (assinados) para todos os arquivos
   // desta página de uma vez só — nunca expomos o bucket privado direto.
+  // Notas, comprovantes e extratos só têm link se a instituição permitiu.
+  // E só assina caminhos que pertencem a ESTE projeto (prefixo "<id>/").
   const allPaths = [
     ...(documents ?? []).map((d) => d.file_path),
     ...(photos ?? []).map((p) => p.file_path),
-    ...(bankStatements ?? []).map((s) => s.file_path).filter((p): p is string => Boolean(p)),
-    ...(invoices ?? []).flatMap((i) => [i.file_path, i.payment_proof_path].filter(Boolean) as string[]),
-  ];
+    ...(showFiles ? (bankStatements ?? []).map((s) => s.file_path).filter((p): p is string => Boolean(p)) : []),
+    ...(showFiles ? (invoices ?? []).flatMap((i) => [i.file_path, i.payment_proof_path].filter(Boolean) as string[]) : []),
+  ].filter((p) => p.startsWith(`${projectId}/`));
   const urlMap = new Map<string, string>();
   if (allPaths.length > 0) {
     const { data: signedUrls } = await admin.storage.from(BUCKET).createSignedUrls(allPaths, 60 * 10);

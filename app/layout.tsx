@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from 'next';
 import { getOrganizationSettings } from '@/lib/actions/configuracoes';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
 import { getTenantBranding, PRODUCT_NAME } from '@/lib/tenant';
+import { brandCssVars } from '@/lib/utils/color';
+import { getEntitlements } from '@/lib/billing/entitlements';
+import { hasFeature } from '@/lib/billing/features';
 import './globals.css';
 
 // Todo o sistema exige login (nada aqui é público), então não faz sentido o
@@ -40,9 +43,16 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Cor da marca: da organização do usuário logado, ou da identificada pelo endereço (login).
+  const settings = (await getOrganizationSettings().catch(() => null)) ?? (await getTenantBranding());
+  // Logado sem a funcionalidade no plano: cor padrão. (Na tela de login vale a cor da instituição.)
+  const loggedIn = Boolean(await getOrganizationSettings().catch(() => null));
+  const allowColor = !loggedIn || hasFeature(await getEntitlements(), 'brand_color');
+  const brandVars = brandCssVars(allowColor ? settings?.brand_color : null) as React.CSSProperties;
+
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" style={brandVars}>
       <body className="min-h-screen bg-[#F1F4F9] text-gray-900 antialiased">{children}</body>
     </html>
   );

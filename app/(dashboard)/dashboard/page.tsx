@@ -33,7 +33,7 @@ export default async function DashboardPage({
       ? Math.round((stats.totalExecutedValue / stats.totalApprovedValue) * 100)
       : 0;
 
-  const inExecutionCount = stats.byStatus.find((s) => s.statusName === 'Em execução')?.count ?? 0;
+  const inExecutionCount = stats.runningCount;
 
   return (
     <div>

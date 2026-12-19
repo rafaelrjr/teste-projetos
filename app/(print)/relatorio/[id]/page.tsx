@@ -10,6 +10,7 @@ import { AttachmentViewer } from '@/components/relatorio/attachment-viewer';
 import { notFound } from 'next/navigation';
 import { getVocabulary } from '@/lib/actions/vocabulario';
 import { vocabLabels } from '@/lib/vocabulary';
+import { summarizeFinance, percentOf } from '@/lib/utils/financeiro';
 import { PRODUCT_NAME } from '@/lib/product';
 import type {
   BudgetItem,
@@ -141,7 +142,8 @@ export default async function RelatorioPage({
 
   const totalPlanned = budgetItems.reduce((sum, i) => sum + i.quantity_planned * i.unit_value_planned, 0);
   const totalExecuted = budgetItems.reduce((sum, i) => sum + i.total_value_executed, 0);
-  const executionPct = project.approved_value > 0 ? Math.round((totalExecuted / project.approved_value) * 100) : 0;
+  const executionPct = percentOf(totalExecuted, project.approved_value);
+  const fin = summarizeFinance(budgetItems, invoices);
 
   const supplierDocsBySupplier = new Map<string, SupplierDocument[]>();
   for (const d of supplierDocs) {
@@ -200,6 +202,9 @@ export default async function RelatorioPage({
               <div><p className="text-gray-400">Vigência</p><p className="mt-0.5 text-gray-800">{formatDate(project.start_date)} a {formatDate(project.end_date)}</p></div>
               <div><p className="text-gray-400">Valor aprovado</p><p className="mt-0.5 font-semibold text-gray-800">{formatCurrency(project.approved_value)}</p></div>
               <div><p className="text-gray-400">Valor executado</p><p className="mt-0.5 font-semibold text-gray-800">{formatCurrency(totalExecuted)} ({executionPct}%)</p></div>
+              <div><p className="text-gray-400">Pago</p><p className="mt-0.5 font-semibold text-gray-800">{formatCurrency(fin.paid)}</p></div>
+              <div><p className="text-gray-400">A pagar</p><p className="mt-0.5 font-semibold text-gray-800">{formatCurrency(fin.pending)}</p></div>
+              <div><p className="text-gray-400">Saldo</p><p className="mt-0.5 font-semibold text-gray-800">{formatCurrency(project.approved_value - totalExecuted)}</p></div>
             </div>
           </Section>
         )}

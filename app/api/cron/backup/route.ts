@@ -21,7 +21,23 @@ export async function GET(request: Request) {
 
   const startedAt = Date.now();
   const admin = createAdminClient();
-  const { data: enabledOrgs } = await admin.from('backup_settings').select('*').eq('enabled', true);
+  const { data: enabledRaw } = await admin.from('backup_settings').select('*').eq('enabled', true);
+
+  // Só instituições cujo plano inclui backup automático; o intervalo mínimo vem do plano.
+  const { data: subs } = await admin.from('subscriptions').select('organization_id, plans(features, limits)');
+  type PlanInfo = { features: { backup_auto?: boolean }; limits: { backup_min_days?: number } } | null;
+  const planByOrg = new Map<string, PlanInfo>(
+    (subs ?? []).map((s) => [s.organization_id as string, s.plans as unknown as PlanInfo])
+  );
+  const enabledOrgs = (enabledRaw ?? [])
+    .filter((b) => {
+      const plan = planByOrg.get(b.organization_id as string);
+      return !plan || plan.features?.backup_auto === true; // sem assinatura registrada: mantém o comportamento antigo
+    })
+    .map((b) => {
+      const minDays = planByOrg.get(b.organization_id as string)?.limits?.backup_min_days;
+      return minDays ? { ...b, interval_days: Math.max(b.interval_days, minDays) } : b;
+    });
 
   const results: Record<string, unknown>[] = [];
 
