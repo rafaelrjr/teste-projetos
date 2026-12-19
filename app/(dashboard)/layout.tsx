@@ -5,6 +5,7 @@ import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
 import { getOrganizationSettings } from '@/lib/actions/configuracoes';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
 import { getEntitlements } from '@/lib/billing/entitlements';
+import { currentOwnerEmail } from '@/lib/auth/owner';
 import { BillingBanner } from '@/components/billing/billing-banner';
 import { OnboardingWizard } from '@/components/configuracoes/onboarding-wizard';
 
@@ -27,6 +28,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const showOnboarding = profile?.role === 'admin' && Boolean(orgSettings) && !orgSettings?.onboarding_completed_at;
 
   const entitlements = await getEntitlements();
+  const isOwner = Boolean(await currentOwnerEmail());
 
   async function signOut() {
     'use server';
@@ -37,7 +39,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar onSignOut={signOut} companyName={orgSettings?.company_name} logoUrl={logoUrl} />
+      <Sidebar onSignOut={signOut} companyName={orgSettings?.company_name} logoUrl={logoUrl} isOwner={isOwner} />
       <MobileTabBar />
       {/* No celular o menu lateral não existe: faixa no topo com senha e sair */}
       <div className="fixed inset-x-0 top-0 z-10 flex h-11 items-center justify-between bg-sidebar px-4 text-xs text-white md:hidden">
