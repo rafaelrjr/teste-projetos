@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, FolderKanban, Settings, KeyRound } from 'lucide-react';
+import { LayoutDashboard, FolderKanban, Settings, KeyRound, Building2 } from 'lucide-react';
 import { PRODUCT_NAME } from '@/lib/product';
 
 const NAV_ITEMS = [
@@ -15,10 +15,12 @@ export function Sidebar({
   onSignOut,
   companyName,
   logoUrl,
+  isOwner = false,
 }: {
   onSignOut: () => void;
   companyName?: string;
   logoUrl?: string | null;
+  isOwner?: boolean;
 }) {
   const pathname = usePathname();
 
@@ -62,6 +64,11 @@ export function Sidebar({
       </nav>
 
       <div className="mt-auto space-y-2 border-t border-sidebar-border px-2 pt-4">
+        {isOwner && (
+          <Link href="/dono" className="flex items-center gap-2 text-xs text-sidebar-muted hover:text-white">
+            <Building2 size={13} /> Painel do dono
+          </Link>
+        )}
         <Link href="/minha-senha" className="flex items-center gap-2 text-xs text-sidebar-muted hover:text-white">
           <KeyRound size={13} /> Minha senha
         </Link>
