@@ -1,3 +1,4 @@
+import { PlanButton, CancelButton } from '@/components/billing/plan-actions';
 import { FEATURE_LABEL, STATUS_LABEL, type Entitlements, type Feature, type Usage } from '@/lib/billing/features';
 
 type PlanRow = {
@@ -34,7 +35,23 @@ function Meter({ label, used, limit, format }: { label: string; used: number; li
   );
 }
 
-export function PlanPanel({ entitlements: e, usage: u, plans }: { entitlements: Entitlements | null; usage: Usage | null; plans: PlanRow[] }) {
+export type BillingExtra = { pending_plan_key: string | null; asaas_last_invoice_url: string | null; has_asaas: boolean };
+
+export function PlanPanel({
+  entitlements: e,
+  usage: u,
+  plans,
+  extra,
+  canPay = false,
+  isAdmin = false,
+}: {
+  entitlements: Entitlements | null;
+  usage: Usage | null;
+  plans: PlanRow[];
+  extra?: BillingExtra | null;
+  canPay?: boolean;
+  isAdmin?: boolean;
+}) {
   if (!e) {
     return <p className="rounded-2xl border border-gray-200 bg-white p-4 text-sm text-gray-500">Informações de plano indisponíveis no momento.</p>;
   }
@@ -74,9 +91,24 @@ export function PlanPanel({ entitlements: e, usage: u, plans }: { entitlements: 
             )}
           </div>
         )}
-        <p className="mt-4 text-xs text-gray-500">
-          Mudança de plano e pagamento online serão liberados em breve. Enquanto isso, fale com o suporte para contratar ou trocar de plano.
-        </p>
+        {extra?.pending_plan_key && extra.asaas_last_invoice_url && (
+          <p className="mt-4 rounded-md bg-amber-50 p-3 text-xs text-amber-900">
+            Pagamento do plano {plans.find((p) => p.key === extra.pending_plan_key)?.name ?? ''} aguardando confirmação.{' '}
+            <a href={extra.asaas_last_invoice_url} target="_blank" rel="noreferrer" className="font-medium underline">Abrir fatura</a>
+          </p>
+        )}
+        {e.status !== 'courtesy' && isAdmin && (
+          <p className="mt-4 text-xs text-gray-500">
+            {canPay ? (
+              <>
+                Escolha o plano na tabela abaixo. O pagamento é feito em uma página segura (Pix, boleto ou cartão) e a renovação é mensal.{' '}
+                {e.status === 'active' && extra?.has_asaas && <CancelButton />}
+              </>
+            ) : (
+              'O pagamento online ainda não está disponível. Fale com o suporte para contratar ou trocar de plano.'
+            )}
+          </p>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
@@ -88,6 +120,9 @@ export function PlanPanel({ entitlements: e, usage: u, plans }: { entitlements: 
                 <th key={p.key} className={`p-3 ${p.key === e.plan_key ? 'text-brand-dark' : 'text-gray-900'}`}>
                   {p.name}
                   <span className="block text-xs font-normal text-gray-500">{money(p.price_cents)}/mês</span>
+                  {canPay && isAdmin && e.status !== 'courtesy' && !(e.status === 'active' && p.key === e.plan_key) && (
+                    <PlanButton planKey={p.key} label={e.status === 'active' ? 'Trocar para este' : 'Assinar'} />
+                  )}
                 </th>
               ))}
             </tr>
@@ -105,7 +140,7 @@ export function PlanPanel({ entitlements: e, usage: u, plans }: { entitlements: 
               ['Usuários', (p: PlanRow) => p.limits.users ?? 'Sem limite'],
               ['Projetos ativos', (p: PlanRow) => p.limits.active_projects ?? 'Sem limite'],
               ['Armazenamento', (p: PlanRow) => (p.limits.storage_mb ? gb(p.limits.storage_mb) : 'Sem limite')],
-              ['Usos de IA por dia', (p: PlanRow) => (p.limits.ai_per_day ? p.limits.ai_per_day : '—')],
+              ['Usos de IA por mês', (p: PlanRow) => (p.limits.ai_per_month ? p.limits.ai_per_month : '—')],
             ] as [string, (p: PlanRow) => string | number][]).map(([label, get]) => (
               <tr key={label} className="border-b border-gray-100 last:border-0">
                 <td className="p-3 text-gray-700">{label}</td>
