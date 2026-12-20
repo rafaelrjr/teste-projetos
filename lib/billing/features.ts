@@ -31,7 +31,7 @@ export type Entitlements = {
   plan_name: string;
   status: SubscriptionStatus;
   features: Partial<Record<Feature, boolean>>;
-  limits: { users?: number; active_projects?: number; storage_mb?: number; ai_per_day?: number; backup_min_days?: number };
+  limits: { users?: number; active_projects?: number; storage_mb?: number; ai_per_month?: number; backup_min_days?: number };
   can_write: boolean;
   trial_ends_at: string | null;
   grace_until: string | null;

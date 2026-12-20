@@ -13,6 +13,7 @@ import { getLookups } from '@/lib/actions/projetos';
 import { getEntitlements, getUsage } from '@/lib/billing/entitlements';
 import { hasFeature } from '@/lib/billing/features';
 import { PlanPanel } from '@/components/billing/plan-panel';
+import { asaasConfigured } from '@/lib/billing/asaas';
 
 // O backup roda em etapas dentro desta página; precisa do tempo máximo da Vercel.
 export const maxDuration = 60;
@@ -47,6 +48,7 @@ export default async function ConfiguracoesPage() {
 
   const [ent, usage] = await Promise.all([getEntitlements(), getUsage()]);
   const { data: plansRaw } = await supabase.from('plans').select('key, name, description, price_cents, features, limits').eq('is_public', true).order('sort_order');
+  const { data: subExtra } = await supabase.from('subscriptions').select('pending_plan_key, asaas_last_invoice_url, asaas_subscription_id').maybeSingle();
   const showAudit = hasFeature(ent, 'audit');
   const showCustomFields = hasFeature(ent, 'custom_fields');
   const showBrandColor = hasFeature(ent, 'brand_color');
@@ -83,7 +85,14 @@ export default async function ConfiguracoesPage() {
 
       <section id="plano">
         <h2 className="mb-3 text-sm font-bold text-gray-900">Plano e assinatura</h2>
-        <PlanPanel entitlements={ent} usage={usage} plans={(plansRaw ?? []) as never} />
+        <PlanPanel
+          entitlements={ent}
+          usage={usage}
+          plans={(plansRaw ?? []) as never}
+          canPay={asaasConfigured()}
+          isAdmin
+          extra={subExtra ? { pending_plan_key: subExtra.pending_plan_key, asaas_last_invoice_url: subExtra.asaas_last_invoice_url, has_asaas: Boolean(subExtra.asaas_subscription_id) } : null}
+        />
       </section>
 
       <section>
