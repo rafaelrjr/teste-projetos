@@ -42,7 +42,9 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith('/privacidade') ||
     request.nextUrl.pathname.startsWith('/auth/') ||
     // Rotina de backup programado (a Vercel chama com a senha CRON_SECRET, conferida na própria rota)
-    request.nextUrl.pathname.startsWith('/api/cron/');
+    request.nextUrl.pathname.startsWith('/api/cron/') ||
+    // Webhook do Asaas (chamado pelo servidor do Asaas, sem login; a rota confere o token própria)
+    request.nextUrl.pathname.startsWith('/api/webhooks/');
 
   if (!user && !isAuthRoute && !isPublicRoute) {
     const url = request.nextUrl.clone();
