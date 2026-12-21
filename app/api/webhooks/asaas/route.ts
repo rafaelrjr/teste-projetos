@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { patchForEvent, type SubState } from '@/lib/billing/asaas-events';
+import { updateSubscription } from '@/lib/billing/asaas';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   let body: {
     id?: string;
     event?: string;
-    payment?: { id?: string; subscription?: string | null; customer?: string };
+    payment?: { id?: string; subscription?: string | null; customer?: string; externalReference?: string | null };
     subscription?: { id?: string };
   };
   try {
@@ -33,7 +34,12 @@ export async function POST(request: Request) {
 
   const event = body.event ?? '';
   const subscriptionId = body.payment?.subscription ?? body.subscription?.id ?? null;
-  // Eventos sem assinatura (cobranças avulsas) não nos interessam: responde ok.
+  // Cobrança avulsa de upgrade de plano (diferença proporcional): libera o plano quando paga.
+  const ref = body.payment?.externalReference ?? '';
+  if (!subscriptionId && ref.startsWith('upgrade:') && (event === 'PAYMENT_CONFIRMED' || event === 'PAYMENT_RECEIVED')) {
+    return handleUpgradePaid(body.id ?? `${event}:${body.payment?.id}`, event, ref, body.payment?.customer ?? null);
+  }
+  // Demais eventos sem assinatura não nos interessam: responde ok.
   if (!event || !subscriptionId) return NextResponse.json({ ok: true, ignored: true });
 
   const eventId = body.id ?? `${event}:${body.payment?.id ?? subscriptionId}`;
@@ -67,6 +73,45 @@ export async function POST(request: Request) {
       await admin.from('billing_events').delete().eq('event_id', eventId); // libera para o reenvio
       return NextResponse.json({ error: 'retry' }, { status: 500 });
     }
+  }
+  return NextResponse.json({ ok: true });
+}
+
+async function handleUpgradePaid(eventId: string, event: string, ref: string, customer: string | null) {
+  const [, orgId, planKey] = ref.split(':');
+  if (!orgId || !planKey) return NextResponse.json({ ok: true, ignored: true });
+  const admin = createAdminClient();
+
+  const { data: sub } = await admin
+    .from('subscriptions')
+    .select('organization_id, status, asaas_customer_id, asaas_subscription_id')
+    .eq('organization_id', orgId)
+    .maybeSingle();
+  const { data: plan } = await admin.from('plans').select('key, name, price_cents, active').eq('key', planKey).maybeSingle();
+  // Confere que a cobrança é mesmo deste cliente e que a assinatura segue ativa.
+  if (!sub || !plan || !plan.active || sub.status === 'courtesy' || sub.status !== 'active' || !sub.asaas_subscription_id || (customer && sub.asaas_customer_id !== customer)) {
+    return NextResponse.json({ ok: true, ignored: true });
+  }
+
+  const { error: dupError } = await admin.from('billing_events').insert({ event_id: eventId, event, organization_id: orgId });
+  if (dupError) {
+    if (dupError.code === '23505') return NextResponse.json({ ok: true, duplicate: true });
+    console.error('[asaas-webhook] registro do evento (upgrade)', dupError.message);
+    return NextResponse.json({ error: 'retry' }, { status: 500 });
+  }
+
+  try {
+    // A mensalidade seguinte já passa a ser cobrada no valor do plano novo.
+    await updateSubscription(sub.asaas_subscription_id, { value: plan.price_cents / 100, description: `Peo Projetos — plano ${plan.name}` });
+    const { error } = await admin
+      .from('subscriptions')
+      .update({ plan_key: plan.key, pending_plan_key: null, updated_at: new Date().toISOString() })
+      .eq('organization_id', orgId);
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    console.error('[asaas-webhook] upgrade', e instanceof Error ? e.message : e);
+    await admin.from('billing_events').delete().eq('event_id', eventId);
+    return NextResponse.json({ error: 'retry' }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
 }
