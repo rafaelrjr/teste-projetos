@@ -4,8 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { requireAdminContext } from '@/lib/auth/require-admin';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { onlyDigits, isValidCnpj } from '@/lib/utils/cnpj';
+import { prorate } from '@/lib/billing/proration';
 import {
-  AsaasError, asaasConfigured, createCustomer, createSubscription, deleteSubscription,
+  AsaasError, asaasConfigured, createCustomer, createPayment, createSubscription, deleteSubscription,
   listSubscriptionPayments, updateSubscription,
 } from '@/lib/billing/asaas';
 
@@ -36,18 +37,45 @@ export async function startCheckout(planKey: string): Promise<CheckoutResult> {
   if (!plan || !plan.active || !plan.is_public || plan.price_cents <= 0) return { error: 'Plano indisponível.' };
   if (!sub) return { error: 'Assinatura não encontrada. Fale com o suporte.' };
   if (sub.status === 'courtesy') return { error: 'Sua instituição está em cortesia. Não é preciso contratar.' };
-  if (sub.status === 'active' && sub.plan_key === plan.key) return { error: 'Este já é o seu plano atual.' };
+  if (sub.status === 'active' && sub.plan_key === plan.key && !sub.pending_plan_key) return { error: 'Este já é o seu plano atual.' };
 
   const value = plan.price_cents / 100;
   const description = `Peo Projetos — plano ${plan.name}`;
 
   try {
-    // Já assinante ativo: só muda o valor da cobrança recorrente e o plano.
+    // Já assinante ativo: upgrade cobra a diferença proporcional agora; downgrade vale na próxima mensalidade.
     if (sub.status === 'active' && sub.asaas_subscription_id) {
+      const { data: current } = await admin.from('plans').select('name, price_cents').eq('key', sub.plan_key).maybeSingle();
+      const currentCents = current?.price_cents ?? 0;
+
+      // Voltar ao plano que já tem cancela uma troca (downgrade) agendada.
+      if (plan.key === sub.plan_key) {
+        await updateSubscription(sub.asaas_subscription_id, { value: currentCents / 100, description: `Peo Projetos — plano ${current?.name ?? plan.name}` });
+        await admin.from('subscriptions').update({ pending_plan_key: null, updated_at: new Date().toISOString() }).eq('organization_id', orgId);
+        revalidatePath('/configuracoes');
+        return { message: `A troca agendada foi cancelada. Você continua no plano ${plan.name}.` };
+      }
+
+      if (plan.price_cents > currentCents) {
+        if (!sub.asaas_customer_id) return { error: 'Cadastro de cobrança incompleto. Fale com o suporte.' };
+        const { amountCents, remainingDays, periodDays } = prorate(currentCents, plan.price_cents, sub.current_period_end, new Date());
+        const payment = await createPayment({
+          customer: sub.asaas_customer_id,
+          value: amountCents / 100,
+          dueDate: today(),
+          description: `Peo Projetos — upgrade para ${plan.name} (${remainingDays} de ${periodDays} dias do período)`,
+          externalReference: `upgrade:${orgId}:${plan.key}`,
+        });
+        revalidatePath('/configuracoes');
+        if (payment.invoiceUrl) return { url: payment.invoiceUrl };
+        return { message: `Cobrança da diferença (R$ ${(amountCents / 100).toFixed(2).replace('.', ',')}) enviada ao seu e-mail. O plano ${plan.name} é liberado quando o pagamento for confirmado.` };
+      }
+
+      // Downgrade: o plano atual vai até o fim do período pago; o valor menor vale na próxima mensalidade.
       await updateSubscription(sub.asaas_subscription_id, { value, description });
-      await admin.from('subscriptions').update({ plan_key: plan.key, pending_plan_key: null, updated_at: new Date().toISOString() }).eq('organization_id', orgId);
+      await admin.from('subscriptions').update({ pending_plan_key: plan.key, updated_at: new Date().toISOString() }).eq('organization_id', orgId);
       revalidatePath('/configuracoes');
-      return { message: `Plano alterado para ${plan.name}. O novo valor vale a partir da próxima cobrança.` };
+      return { message: `Troca para ${plan.name} agendada. Você continua com o plano atual até o fim do período já pago.` };
     }
 
     // Primeira contratação (ou reativação): cliente + assinatura no Asaas.

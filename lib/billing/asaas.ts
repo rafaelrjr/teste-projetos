@@ -54,3 +54,12 @@ export const deleteSubscription = (id: string) => call<unknown>('DELETE', `/subs
 
 export const listSubscriptionPayments = (id: string) =>
   call<{ data: AsaasPayment[] }>('GET', `/subscriptions/${encodeURIComponent(id)}/payments`);
+
+// Cobrança avulsa (usada na diferença proporcional de um upgrade de plano).
+export const createPayment = (d: {
+  customer: string;
+  value: number;
+  dueDate: string;
+  description: string;
+  externalReference: string;
+}) => call<AsaasPayment>('POST', '/payments', { ...d, billingType: 'UNDEFINED' });
