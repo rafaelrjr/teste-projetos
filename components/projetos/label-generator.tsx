@@ -255,7 +255,7 @@ export function LabelGenerator({
             )}
           </div>
           <p className="text-xs text-gray-400">
-            Para a Elgin L42DT (térmica sem ribbon), use o modo "Impressora térmica" com o tamanho da
+            Para impressoras de etiqueta térmica, use o modo "Impressora térmica" com o tamanho da
             etiqueta que vocês compraram (padrão: 80x30mm) — cada etiqueta sai numa página separada,
             no tamanho exato. Para imprimir em folha A4 comum (adesivo), use o modo "Folha A4".
           </p>

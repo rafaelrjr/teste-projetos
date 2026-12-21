@@ -60,7 +60,10 @@ export function PhotoUploadForm({
       // (formato não suportado pelo navegador etc.), a foto original sobe do mesmo jeito.
       try {
         const { prepareProjectPhoto } = await import('@/lib/utils/stamp-photo');
-        file = await prepareProjectPhoto(original);
+        const prepared = await prepareProjectPhoto(original);
+        file = prepared.file;
+        if (prepared.takenAt) formData.set('taken_at', prepared.takenAt);
+        formData.set('stamped', prepared.stamped ? '1' : '0');
       } catch {
         // segue com o arquivo original
       }

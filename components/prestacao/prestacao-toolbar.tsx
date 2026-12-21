@@ -82,7 +82,7 @@ export function PrestacaoToolbar({
         </div>
       )}
       <p className="border-t border-gray-100 px-6 py-2 text-xs text-gray-500">
-        Os dados vêm do projeto. Os quadros pontilhados são para você escrever direto na tela antes de imprimir (o texto não é salvo). Confira com o modelo exigido pelo seu financiador.
+        Os dados vêm do projeto. Os quadros pontilhados são para você escrever direto na tela (ou pedir ajuda à IA); o texto fica guardado neste navegador. No relatório fotográfico, arraste a foto e use o controle para enquadrar a miniatura. A impressão sai sem data/hora e endereço do site; se aparecerem, desmarque "Cabeçalhos e rodapés" nas opções de impressão. Confira com o modelo exigido pelo seu financiador.
       </p>
     </div>
   );
