@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { checkStorage } from '@/lib/billing/entitlements';
 
 const NO_PERMISSION =
   'Seu perfil não permite alterar este projeto. Peça ao administrador ou gestor da sua instituição.';
@@ -27,6 +28,9 @@ async function uploadFileOrNull(
   if (!ALLOWED_FILE_TYPES.includes(file.type)) {
     return { path: null, error: 'Tipo de arquivo não permitido. Use PDF, JPG, PNG ou WEBP.' };
   }
+
+  const storageCheck = await checkStorage(file.size);
+  if (storageCheck.error) return { path: null, error: storageCheck.error };
 
   const uniqueId = crypto.randomUUID();
   const safeFileName = file.name.replace(/[^\w.\-]+/g, '_');

@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
 import type { ProjectPhoto, ProjectPhotoWithUrl } from '@/lib/types/projeto';
+import { checkStorage } from '@/lib/billing/entitlements';
 
 const NO_PERMISSION =
   'Seu perfil não permite alterar este projeto. Peça ao administrador ou gestor da sua instituição.';
@@ -47,6 +48,9 @@ export async function uploadProjectPhoto(
   if (!ALLOWED_TYPES.includes(file.type)) {
     return { error: 'Formato não permitido. Use JPG, PNG ou WEBP.' };
   }
+
+  const storageCheck = await checkStorage(file.size);
+  if (storageCheck.error) return { error: storageCheck.error };
 
   const supabase = await createClient();
 

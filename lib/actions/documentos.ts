@@ -4,6 +4,7 @@ import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
+import { checkStorage } from '@/lib/billing/entitlements';
 
 const NO_PERMISSION =
   'Seu perfil não permite alterar este projeto. Peça ao administrador ou gestor da sua instituição.';
@@ -52,6 +53,9 @@ export async function uploadProjectDocument(
   if (!ALLOWED_TYPES.includes(file.type)) {
     return { error: 'Tipo de arquivo não permitido. Use PDF, imagem (JPG/PNG/WEBP) ou Word.' };
   }
+
+  const storageCheck = await checkStorage(file.size);
+  if (storageCheck.error) return { error: storageCheck.error };
 
   const supabase = await createClient();
 

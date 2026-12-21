@@ -45,3 +45,16 @@ export async function checkLimit(name: LimitName): Promise<{ error?: string }> {
   }
   return {};
 }
+
+// { error } se guardar mais este arquivo passaria do espaço de armazenamento do plano.
+export async function checkStorage(newBytes: number): Promise<{ error?: string }> {
+  const [e, u] = await Promise.all([getEntitlements(), getUsage()]);
+  if (!e || !u || u.storage_bytes == null) return {};
+  const limitMb = e.limits.storage_mb;
+  if (limitMb == null) return {};
+  if (u.storage_bytes + newBytes > limitMb * 1024 * 1024) {
+    const gb = limitMb >= 1024 ? `${(limitMb / 1024).toFixed(limitMb % 1024 ? 1 : 0)} GB` : `${limitMb} MB`;
+    return { error: `O espaço de armazenamento do plano ${e.plan_name} (${gb}) está cheio. Apague arquivos que não usa mais ou veja as opções em Configurações > Plano e assinatura.` };
+  }
+  return {};
+}
