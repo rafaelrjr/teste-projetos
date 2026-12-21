@@ -160,9 +160,13 @@ export default async function RelatorioPage({
   return (
     <ReportProgressProvider key={`${mode}|${sections.join(',')}`} expected={expected}>
       <ReportToolbar projectId={project.id} selectedSections={sections} mode={mode} />
-      <style>{'@page { size: A4; margin: 12mm; }'}</style>
+      <style>{'@page { size: A4; margin: 0; }'}</style>
 
-      <div className="mx-auto max-w-3xl bg-white p-8 print:p-0">
+      <div className="mx-auto max-w-3xl bg-white p-8 print:p-0 print:px-[14mm]">
+        <table className="w-full border-collapse">
+          <thead className="hidden print:table-header-group"><tr><td className="h-[14mm] p-0" /></tr></thead>
+          <tfoot className="hidden print:table-footer-group"><tr><td className="h-[14mm] p-0" /></tr></tfoot>
+          <tbody><tr><td className="p-0 align-top">
         <header className="mb-8 border-b border-gray-200 pb-6">
           <div className="mb-4 flex items-center gap-3">
             {logoUrl && (
@@ -516,6 +520,8 @@ export default async function RelatorioPage({
           Relatório gerado automaticamente pelo {PRODUCT_NAME} — {orgSettings?.company_name ?? 'Instituição'}. Revise as
           informações antes de anexar à prestação de contas oficial.
         </footer>
+          </td></tr></tbody>
+        </table>
       </div>
     </ReportProgressProvider>
   );

@@ -3,21 +3,28 @@
 import exifr from 'exifr';
 import { resizeAndCompressImage } from '@/lib/utils/image-resize';
 
-// Tenta ler a data em que a FOTO foi tirada (não a data de hoje, quando
-// está sendo enviada) a partir dos metadados EXIF do arquivo — é a mesma
-// informação que o app de Fotos do celular usa. Se o arquivo não tiver
-// esse metadado (ex: veio de print de tela, foi editado, ou o app da
-// câmera não grava isso), a foto segue sem nenhuma marca — preferível a
-// estampar uma data errada.
-async function readCaptureDateLabel(file: File): Promise<string | null> {
+// Descobre a data em que a FOTO foi tirada: primeiro nos metadados EXIF da câmera;
+// se o arquivo não tiver (WhatsApp, print, app que não grava), usa a data do próprio
+// arquivo no aparelho, que na maioria dos celulares é a data em que foi feita.
+async function readCaptureDate(file: File): Promise<Date | null> {
   try {
     const exifData = await exifr.parse(file, { pick: ['DateTimeOriginal', 'CreateDate'] }).catch(() => null);
     const captureDate: unknown = exifData?.DateTimeOriginal ?? exifData?.CreateDate ?? null;
-    if (!(captureDate instanceof Date) || Number.isNaN(captureDate.getTime())) return null;
-    return captureDate.toLocaleDateString('pt-BR');
+    if (captureDate instanceof Date && !Number.isNaN(captureDate.getTime())) return captureDate;
   } catch {
-    return null;
+    // segue para a data do arquivo
   }
+  if (file.lastModified > 0) {
+    const d = new Date(file.lastModified);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  return null;
+}
+
+function isoDay(d: Date) {
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
 }
 
 function drawDateStamp(ctx: CanvasRenderingContext2D, canvasWidth: number, canvasHeight: number, dateLabel: string) {
@@ -42,12 +49,21 @@ function drawDateStamp(ctx: CanvasRenderingContext2D, canvasWidth: number, canva
   ctx.fillText(dateLabel, boxX + paddingX, boxY + boxHeight / 2);
 }
 
-// Redimensiona + opcionalmente estampa a data + comprime (via
-// resizeAndCompressImage). Usado nas fotos de comprovação de projeto, que
-// fazem sentido ter a data de quando foram tiradas marcada na imagem.
-export async function prepareProjectPhoto(file: File): Promise<File> {
-  const dateLabel = await readCaptureDateLabel(file);
-  return resizeAndCompressImage(file, {
-    onCanvasReady: dateLabel ? (ctx, w, h) => drawDateStamp(ctx, w, h, dateLabel) : undefined,
+export type PreparedPhoto = { file: File; takenAt: string | null; stamped: boolean };
+
+// Redimensiona + estampa a data + comprime (via resizeAndCompressImage).
+// Usado nas fotos de comprovação de projeto.
+export async function prepareProjectPhoto(file: File): Promise<PreparedPhoto> {
+  const date = await readCaptureDate(file);
+  const label = date ? date.toLocaleDateString('pt-BR') : null;
+  let stamped = false;
+  const result = await resizeAndCompressImage(file, {
+    onCanvasReady: label
+      ? (ctx, w, h) => {
+          drawDateStamp(ctx, w, h, label);
+          stamped = true;
+        }
+      : undefined,
   });
+  return { file: result, takenAt: date ? isoDay(date) : null, stamped: stamped && result !== file };
 }

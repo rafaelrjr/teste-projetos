@@ -12,18 +12,34 @@ import { getEntitlements } from '@/lib/billing/entitlements';
 import { hasFeature } from '@/lib/billing/features';
 import { UpgradeNotice } from '@/components/billing/upgrade-notice';
 import { PrestacaoToolbar } from '@/components/prestacao/prestacao-toolbar';
-import { EditableBlock } from '@/components/prestacao/editable-block';
+import { EditableBlock, EditableCell, AiScope } from '@/components/prestacao/editable-block';
+import { PhotoFrame } from '@/components/prestacao/photo-frame';
 import type { BudgetItem, Invoice, InvoiceItem, ProjectPhoto } from '@/lib/types/projeto';
 
 const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 const date = (d: string | null) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('pt-BR') : '—');
 
-function Doc({ title, children }: { title: string; children: React.ReactNode }) {
+// Na impressão a margem da página é zero (assim o navegador não escreve data, hora e endereço
+// do site no topo e no rodapé); o espaço de 15 mm no alto e embaixo de CADA página vem da
+// tabela abaixo, cujo cabeçalho e rodapé vazios se repetem em todas as páginas.
+function Doc({ title, projectId, children }: { title: string; projectId: string; children: React.ReactNode }) {
   return (
-    <article className="mx-auto mb-6 max-w-4xl break-after-page bg-white px-10 py-8 shadow-sm print:mb-0 print:shadow-none">
-      <h1 className="mb-4 border-b border-gray-300 pb-2 text-center text-base font-bold uppercase text-gray-900">{title}</h1>
-      {children}
+    <article className="mx-auto mb-6 max-w-4xl break-after-page bg-white px-10 py-8 shadow-sm print:mb-0 print:p-0 print:px-[18mm] print:shadow-none">
+      <AiScope projectId={projectId} doc={title}>
+        <table className="w-full border-collapse">
+          <thead className="hidden print:table-header-group"><tr><td className="h-[15mm] p-0" /></tr></thead>
+          <tfoot className="hidden print:table-footer-group"><tr><td className="h-[15mm] p-0" /></tr></tfoot>
+          <tbody>
+            <tr>
+              <td className="p-0 align-top">
+                <h1 className="mb-4 border-b border-gray-300 pb-2 text-center text-base font-bold uppercase text-gray-900">{title}</h1>
+                {children}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </AiScope>
     </article>
   );
 }
@@ -151,7 +167,7 @@ export default async function PrestacaoPage({
   return (
     <div>
       <PrestacaoToolbar projectId={project.id} template={template} selected={docs} />
-      <style>{`.editable-block:empty:before{content:attr(data-placeholder);color:#9ca3af}@media print{.editable-block:empty{display:none}.editable-block:empty:before{content:''}}`}</style>
+      <style>{`@page{size:A4;margin:0}.editable-block:empty:before{content:attr(data-placeholder);color:#9ca3af}@media print{.editable-block:empty{display:none}.editable-block:empty:before{content:''}}`}</style>
 
       <div className="px-4 py-6 print:p-0">
         <p className="mx-auto mb-4 max-w-4xl text-xs text-gray-500 print:hidden">
@@ -173,7 +189,7 @@ export default async function PrestacaoPage({
 
           if (d === 'execucao_objeto')
             return (
-              <Doc key={d} title="Relatório de execução do objeto">
+              <Doc key={d} projectId={project.id} title="Relatório de execução do objeto">
                 {head}
                 <H>1. Identificação</H>
                 {identificacao}
@@ -185,7 +201,7 @@ export default async function PrestacaoPage({
 
           if (d === 'execucao_financeira')
             return (
-              <Doc key={d} title="Relatório de execução financeira">
+              <Doc key={d} projectId={project.id} title="Relatório de execução financeira">
                 {head}
                 <KV rows={[['Projeto', project.title], ['Instrumento', instrument], ['Período', period]]} />
                 <H>Notas fiscais e documentos de despesa</H>
@@ -228,7 +244,7 @@ export default async function PrestacaoPage({
 
           if (d === 'metas')
             return (
-              <Doc key={d} title="Cumprimento das metas físicas">
+              <Doc key={d} projectId={project.id} title="Cumprimento das metas físicas">
                 {head}
                 <KV rows={[['Projeto', project.title], ['Instrumento', instrument]]} />
                 <table className="w-full text-xs">
@@ -268,7 +284,7 @@ export default async function PrestacaoPage({
 
           if (d === 'bens')
             return (
-              <Doc key={d} title="Relação de bens adquiridos">
+              <Doc key={d} projectId={project.id} title="Relação de bens adquiridos">
                 {head}
                 <KV rows={[['Projeto', project.title], ['Instrumento', instrument]]} />
                 <table className="w-full text-xs">
@@ -284,7 +300,7 @@ export default async function PrestacaoPage({
                         <td>{b.unit ?? '—'}</td>
                         <td className="text-right">{num(b.quantity_executed)}</td>
                         <td className="text-right">{money(b.total_value_executed)}</td>
-                        <td className="pl-3 text-gray-400">__________________</td>
+                        <td className="pl-3"><EditableCell id={b.id} placeholder="Ex.: sala de atividades" /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -296,7 +312,7 @@ export default async function PrestacaoPage({
 
           if (d === 'final')
             return (
-              <Doc key={d} title="Relatório final de execução do objeto">
+              <Doc key={d} projectId={project.id} title="Relatório final de execução do objeto">
                 {head}
                 <H>1. Identificação</H>
                 {identificacao}
@@ -310,7 +326,7 @@ export default async function PrestacaoPage({
 
           if (d === 'resultados')
             return (
-              <Doc key={d} title="Relatório de resultados da execução do projeto">
+              <Doc key={d} projectId={project.id} title="Relatório de resultados da execução do projeto">
                 {head}
                 <H>1. Identificação</H>
                 {identificacao}
@@ -329,7 +345,7 @@ export default async function PrestacaoPage({
 
           if (d === 'impacto')
             return (
-              <Doc key={d} title="Relatório de impacto">
+              <Doc key={d} projectId={project.id} title="Relatório de impacto">
                 {head}
                 <KV
                   rows={[
@@ -356,20 +372,28 @@ export default async function PrestacaoPage({
 
           if (d === 'fotografico')
             return (
-              <Doc key={d} title="Relatório fotográfico">
+              <Doc key={d} projectId={project.id} title="Relatório fotográfico">
                 {head}
                 <KV rows={[['Projeto', project.title], ['Instrumento', instrument], ['Entidade', orgName]]} />
                 {photos.length === 0 && <p className="text-sm text-gray-500">Nenhuma foto cadastrada no projeto.</p>}
                 <div className="grid grid-cols-2 gap-3">
                   {photos.map((p) => {
                     const url = photoUrls.get(p.file_path);
+                    const day = p.taken_at ?? p.uploaded_at.slice(0, 10);
                     return (
                       <figure key={p.id} className="break-inside-avoid text-xs text-gray-700">
                         {url ? (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img src={url} alt={p.caption ?? 'Foto do projeto'} className="h-48 w-full rounded border border-gray-200 object-cover" />
+                          <PhotoFrame
+                            photoId={p.id}
+                            url={url}
+                            alt={p.caption ?? 'Foto do projeto'}
+                            x0={Number(p.frame_x ?? 50)}
+                            y0={Number(p.frame_y ?? 50)}
+                            zoom0={Number(p.frame_zoom ?? 1)}
+                            dateLabel={p.stamped ? null : date(day)}
+                          />
                         ) : (
-                          <div className="flex h-48 items-center justify-center rounded border border-gray-200 text-gray-400">Imagem indisponível</div>
+                          <div className="flex aspect-[4/3] items-center justify-center rounded border border-gray-200 text-gray-400">Imagem indisponível</div>
                         )}
                         <figcaption className="mt-1">
                           {p.caption ?? ''}
@@ -388,11 +412,16 @@ export default async function PrestacaoPage({
 
           // oficio
           return (
-            <Doc key={d} title={template === 'empresa' || template === 'doacao' ? 'Carta de encaminhamento' : 'Ofício de encaminhamento da prestação de contas'}>
+            <Doc key={d} projectId={project.id} title={template === 'empresa' || template === 'doacao' ? 'Carta de encaminhamento' : 'Ofício de encaminhamento da prestação de contas'}>
               {head}
               <p className="mb-4 text-right text-sm text-gray-900">Local e data: ______________________, ____ de ______________ de ______</p>
               <p className="mb-1 text-sm text-gray-900">À</p>
-              <p className="mb-4 text-sm font-medium text-gray-900">{project.granting_partner || TEMPLATES[template].recipient}</p>
+              <EditableBlock
+                placeholder="Destinatário (nome do órgão, cargo, endereço)"
+                lines={2}
+                ai={false}
+                defaultText={project.granting_partner || TEMPLATES[template].recipient}
+              />
               <p className="mb-4 text-sm text-gray-900">
                 <strong>Assunto:</strong> Encaminhamento da prestação de contas{instrument ? ` — ${instrument}` : ''}
                 {project.process_number ? ` — Processo nº ${project.process_number}` : ''}.

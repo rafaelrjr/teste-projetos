@@ -29,6 +29,9 @@ export async function uploadProjectPhoto(
   const caption = (formData.get('caption') as string) || null;
   const context = (formData.get('context') as string) || 'sem_contexto';
   const file = formData.get('file') as File | null;
+  const takenRaw = (formData.get('taken_at') as string) || '';
+  const takenAt = /^\d{4}-\d{2}-\d{2}$/.test(takenRaw) ? takenRaw : null;
+  const stamped = formData.get('stamped') === '1';
 
   let budgetItemIds: string[] = [];
   const itemsRaw = formData.get('budget_item_ids_json') as string | null;
@@ -75,6 +78,8 @@ export async function uploadProjectPhoto(
     file_path: filePath,
     caption,
     context,
+    taken_at: takenAt,
+    stamped,
   });
 
   if (dbError) {
@@ -101,6 +106,21 @@ export async function updatePhotoRelatedItems(photoId: string, projectId: string
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Itens relacionados atualizados.' };
+}
+
+// Enquadramento da miniatura no relatório fotográfico (posição e zoom).
+export async function updatePhotoFrame(photoId: string, x: number, y: number, zoom: number) {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+  const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, Number.isFinite(v) ? v : min));
+  const supabase = await createClient();
+  const { data: updated, error } = await supabase
+    .from('project_photos')
+    .update({ frame_x: clamp(x, 0, 100), frame_y: clamp(y, 0, 100), frame_zoom: clamp(zoom, 1, 4) })
+    .eq('id', photoId)
+    .select('id');
+  if (error) return { error: `Erro ao salvar o enquadramento: ${friendlyError(error)}` };
+  if (!updated || updated.length === 0) return { error: NO_PERMISSION };
+  return { message: 'Enquadramento salvo.' };
 }
 
 export async function deleteProjectPhoto(photoId: string, filePath: string, projectId: string) {

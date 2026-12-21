@@ -133,6 +133,11 @@ export type ProjectPhoto = {
   caption: string | null;
   context: 'antes' | 'durante' | 'depois' | 'sem_contexto';
   uploaded_at: string;
+  taken_at?: string | null;
+  stamped?: boolean;
+  frame_x?: number;
+  frame_y?: number;
+  frame_zoom?: number;
 };
 
 // Foto já com URL assinada resolvida no servidor, pronta para exibir no client

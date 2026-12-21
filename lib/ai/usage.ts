@@ -9,7 +9,7 @@ const DEFAULT_LIMIT = 100;
 export const AI_FILE_LIMIT_BYTES = 20 * 1024 * 1024; // soma dos PDFs enviados
 export const AI_MAX_FILES = 5;
 
-export async function reserveAiUse(kind: 'analise' | 'gerador'): Promise<{ error?: string }> {
+export async function reserveAiUse(kind: 'analise' | 'gerador' | 'prestacao'): Promise<{ error?: string }> {
   const ent = await getEntitlements();
   if (!hasFeature(ent, 'ai')) return { error: upgradeMessage('ai') };
   const limit = ent?.limits.ai_per_month ?? (Number(process.env.AI_MONTHLY_LIMIT) || DEFAULT_LIMIT);

@@ -61,7 +61,8 @@ export async function resizeAndCompressImage(file: File, options: ResizeOptions 
     // Se mesmo na menor qualidade ainda ficou maior que o arquivo original
     // (raro, mas pode acontecer com imagens já bem comprimidas), fica com
     // o original em vez de piorar o resultado.
-    if (finalBlob.size >= file.size) return file;
+    // (Exceto quando há estampa a desenhar: aí o resultado novo é sempre o que vale.)
+    if (!options.onCanvasReady && finalBlob.size >= file.size) return file;
 
     return new File([finalBlob], file.name, { type: 'image/jpeg' });
   } catch {
