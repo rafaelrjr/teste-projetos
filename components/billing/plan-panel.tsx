@@ -91,6 +91,11 @@ export function PlanPanel({
             )}
           </div>
         )}
+        {extra?.pending_plan_key && !extra.asaas_last_invoice_url && e.status === 'active' && (
+          <p className="mt-4 rounded-md bg-blue-50 p-3 text-xs text-blue-900">
+            Troca agendada: a partir da próxima renovação{e.current_period_end ? ` (${fmtDate(e.current_period_end)})` : ''} seu plano passa a ser o {plans.find((p) => p.key === extra.pending_plan_key)?.name ?? ''}. Até lá você continua com o plano {e.plan_name}.
+          </p>
+        )}
         {extra?.pending_plan_key && extra.asaas_last_invoice_url && (
           <p className="mt-4 rounded-md bg-amber-50 p-3 text-xs text-amber-900">
             Pagamento do plano {plans.find((p) => p.key === extra.pending_plan_key)?.name ?? ''} aguardando confirmação.{' '}
