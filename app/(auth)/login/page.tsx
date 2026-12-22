@@ -22,13 +22,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         companyName={branding?.company_name ?? PRODUCT_NAME}
         logoUrl={logoUrl}
         organizationId={branding?.organization_id ?? null}
+        footer={
+          signupEnabled() && !branding ? (
+            <>
+              Sua instituição ainda não usa o {PRODUCT_NAME}?{' '}
+              <Link href="/cadastro" className="font-bold text-[#3B33D6] underline">Criar conta grátis</Link>
+            </>
+          ) : undefined
+        }
       />
-      {signupEnabled() && !branding && (
-        <p className="fixed inset-x-0 bottom-4 text-center text-sm text-gray-500">
-          Sua instituição ainda não usa o {PRODUCT_NAME}?{' '}
-          <Link href="/cadastro" className="font-medium text-brand-dark underline">Criar conta grátis</Link>
-        </p>
-      )}
       {demo && <DemoAccounts currentSlug={demoSlug} />}
     </>
   );
