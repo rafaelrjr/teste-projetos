@@ -28,6 +28,9 @@ export function PhotoUploadForm({
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const pending = progress !== null;
+  // Fotos sem data nos metadados: pergunta a data antes de enviar (em branco = hoje).
+  const [askDate, setAskDate] = useState<{ files: File[]; names: string[]; base: FormData } | null>(null);
+  const [manualDate, setManualDate] = useState('');
 
   // Envia as fotos uma a uma: cada uma é redimensionada, recebe a data
   // estampada (se tiver a data da câmera nos metadados) e só então sobe.
@@ -44,6 +47,27 @@ export function PhotoUploadForm({
     }
 
     setError(null);
+    const { readCaptureDate } = await import('@/lib/utils/stamp-photo');
+    const missing: string[] = [];
+    for (const f of files) if (!(await readCaptureDate(f).catch(() => null))) missing.push(f.name);
+    if (missing.length > 0) {
+      setManualDate('');
+      setAskDate({ files, names: missing, base });
+      return;
+    }
+    await upload(form, base, files, undefined);
+  }
+
+  async function confirmDate() {
+    if (!askDate || !formRef.current) return;
+    const { dateFromInput } = await import('@/lib/utils/stamp-photo');
+    const chosen = dateFromInput(manualDate) ?? new Date();
+    const { files, base } = askDate;
+    setAskDate(null);
+    await upload(formRef.current, base, files, chosen);
+  }
+
+  async function upload(form: HTMLFormElement, base: FormData, files: File[], fallbackDate: Date | undefined) {
     setProgress({ done: 0, total: files.length });
     const failed: string[] = [];
     let sent = 0;
@@ -60,7 +84,7 @@ export function PhotoUploadForm({
       // (formato não suportado pelo navegador etc.), a foto original sobe do mesmo jeito.
       try {
         const { prepareProjectPhoto } = await import('@/lib/utils/stamp-photo');
-        const prepared = await prepareProjectPhoto(original);
+        const prepared = await prepareProjectPhoto(original, fallbackDate);
         file = prepared.file;
         if (prepared.takenAt) formData.set('taken_at', prepared.takenAt);
         formData.set('stamped', prepared.stamped ? '1' : '0');
@@ -133,9 +157,8 @@ export function PhotoUploadForm({
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm file:mr-2 file:rounded file:border-0 file:bg-gray-100 file:px-2 file:py-1 file:text-xs"
           />
           <p className="mt-1 text-xs text-gray-400">
-            Cada foto que tiver a data de quando foi tirada (metadado da câmera/celular), ela é
-            estampada automaticamente no canto da imagem, uma por uma. Prints de tela ou imagens editadas
-            geralmente não têm essa informação — nesse caso, a foto é enviada sem marca.
+            A data em que a foto foi tirada (metadado da câmera/celular) é estampada automaticamente no
+            canto da imagem. Se alguma foto não tiver essa informação, o sistema pergunta a data antes de enviar.
           </p>
         </div>
 
@@ -188,11 +211,37 @@ export function PhotoUploadForm({
         </div>
       </div>
 
+      {askDate && (
+        <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-medium">
+            {askDate.names.length === 1 ? '1 foto não tem a data nos metadados' : `${askDate.names.length} fotos não têm a data nos metadados`}
+          </p>
+          <p className="mt-0.5 text-xs">
+            {askDate.names.slice(0, 4).join(', ')}
+            {askDate.names.length > 4 ? ` e mais ${askDate.names.length - 4}` : ''}. Informe a data para estampar nelas; se deixar em branco, será usada a data de hoje.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              aria-label="Data das fotos sem metadados"
+              value={manualDate}
+              max={new Date().toISOString().slice(0, 10)}
+              onChange={(e) => setManualDate(e.target.value)}
+              className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm"
+            />
+            <button type="button" onClick={confirmDate} className="rounded-md bg-brand px-3 py-1 text-sm font-medium text-white hover:bg-brand-dark">
+              {manualDate ? 'Enviar com esta data' : 'Enviar com a data de hoje'}
+            </button>
+            <button type="button" onClick={() => setAskDate(null)} className="text-xs text-gray-600 underline">Cancelar</button>
+          </div>
+        </div>
+      )}
+
       {error && <p className="mt-2 text-xs text-status-danger">{error}</p>}
 
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || askDate !== null}
         className="mt-3 rounded-md bg-brand px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-dark disabled:opacity-50"
       >
         {progress ? `Enviando ${Math.min(progress.done + 1, progress.total)} de ${progress.total}...` : 'Salvar fotos'}

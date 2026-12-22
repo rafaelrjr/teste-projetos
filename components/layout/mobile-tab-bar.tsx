@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, FolderKanban, Settings } from 'lucide-react';
+import { LayoutDashboard, FolderKanban, Settings, MessageSquarePlus } from 'lucide-react';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/projetos', label: 'Projetos', icon: FolderKanban },
+  { href: '/suporte', label: 'Pedidos', icon: MessageSquarePlus },
   { href: '/configuracoes', label: 'Config.', icon: Settings },
 ];
 

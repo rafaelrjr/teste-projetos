@@ -379,7 +379,6 @@ export default async function PrestacaoPage({
                 <div className="grid grid-cols-2 gap-3">
                   {photos.map((p) => {
                     const url = photoUrls.get(p.file_path);
-                    const day = p.taken_at ?? p.uploaded_at.slice(0, 10);
                     return (
                       <figure key={p.id} className="break-inside-avoid text-xs text-gray-700">
                         {url ? (
@@ -390,7 +389,7 @@ export default async function PrestacaoPage({
                             x0={Number(p.frame_x ?? 50)}
                             y0={Number(p.frame_y ?? 50)}
                             zoom0={Number(p.frame_zoom ?? 1)}
-                            dateLabel={p.stamped ? null : date(day)}
+                            dateLabel={!p.stamped && p.taken_at ? date(p.taken_at) : null}
                           />
                         ) : (
                           <div className="flex aspect-[4/3] items-center justify-center rounded border border-gray-200 text-gray-400">Imagem indisponível</div>

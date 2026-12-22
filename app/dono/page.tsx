@@ -15,7 +15,7 @@ export default async function DonoPage() {
   await requireOwnerPage();
   const admin = createAdminClient();
 
-  const [{ data: orgs }, { data: settings }, { data: subs }, { data: plans }, { data: profiles }, { data: projects }, { data: actions }] = await Promise.all([
+  const [{ data: orgs }, { data: settings }, { data: subs }, { data: plans }, { data: profiles }, { data: projects }, { data: actions }, { data: leads }] = await Promise.all([
     admin.from('organizations').select('id, slug, custom_domain, created_at').order('created_at', { ascending: false }),
     admin.from('organization_settings').select('organization_id, company_name, cnpj, email'),
     admin.from('subscriptions').select('*'),
@@ -23,6 +23,7 @@ export default async function DonoPage() {
     admin.from('profiles').select('organization_id').eq('active', true),
     admin.from('projects').select('organization_id'),
     admin.from('owner_actions').select('id, owner_email, organization_id, action, details, created_at').order('created_at', { ascending: false }).limit(15),
+    admin.from('leads').select('id, name, email, phone, institution, message, created_at').order('created_at', { ascending: false }).limit(50),
   ]);
 
   const count = (rows: { organization_id: string }[] | null) => {
@@ -61,7 +62,7 @@ export default async function DonoPage() {
             <h1 className="text-xl font-bold text-gray-900">Painel do dono</h1>
             <p className="text-xs text-gray-500">{PRODUCT_NAME} — todas as instituições</p>
           </div>
-          <Link href="/dashboard" className="text-sm text-gray-600 underline">Voltar ao sistema</Link>
+          <div className="flex gap-4 text-sm"><Link href="/dono/chamados" className="font-medium text-brand-dark underline">Chamados</Link><Link href="/dashboard" className="text-gray-600 underline">Voltar ao sistema</Link></div>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -116,6 +117,25 @@ export default async function DonoPage() {
             );
           })}
         </div>
+
+        <section>
+          <h2 className="mb-2 text-sm font-bold text-gray-900">Interessados (landing page)</h2>
+          <div className="rounded-2xl border border-gray-200 bg-white p-3 text-xs text-gray-600">
+            {(leads ?? []).length === 0 && <p>Nenhum pedido ainda.</p>}
+            {(leads ?? []).map((l) => (
+              <div key={l.id} className="border-b border-gray-100 py-2 last:border-0">
+                <p className="font-medium text-gray-900">
+                  {l.name}{l.institution ? ` — ${l.institution}` : ''} <span className="font-normal text-gray-500">({fmt(l.created_at)})</span>
+                </p>
+                <p>
+                  <a href={`mailto:${l.email}`} className="underline">{l.email}</a>
+                  {l.phone ? ` · ${l.phone}` : ''}
+                </p>
+                {l.message && <p className="mt-0.5 whitespace-pre-wrap text-gray-500">{l.message}</p>}
+              </div>
+            ))}
+          </div>
+        </section>
 
         <section>
           <h2 className="mb-2 text-sm font-bold text-gray-900">Últimas alterações feitas por você</h2>
