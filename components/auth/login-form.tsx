@@ -65,8 +65,11 @@ export function LoginForm({
     <div className="grid min-h-screen bg-[#F3F2FB] lg:grid-cols-[1.05fr_1fr]">
       {/* Painel da marca Peo Sistemas */}
       <aside className="relative flex flex-col justify-between overflow-hidden bg-[#12123A] px-8 py-8 text-white lg:px-14 lg:py-12">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/peo-sistemas-horizontal-fundo-escuro.svg" alt="Peo Sistemas" className="relative z-10 h-9 w-auto self-start lg:h-11" />
+        <div className="relative z-10">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/peo-sistemas-horizontal-fundo-escuro.svg" alt="Peo Sistemas" className="h-12 w-auto lg:h-[68px]" />
+          <p className="mt-3 text-sm text-[#DAD8F0] lg:text-base">Sistemas que põem o trabalho em ordem.</p>
+        </div>
         <div className="relative z-10 hidden max-w-md lg:block">
           <p className="mb-4 text-sm font-medium text-[#FFB400]">{PRODUCT_NAME}</p>
           <h2 className="text-4xl font-extrabold leading-[1.1] tracking-tight">Seus projetos e a prestação de contas, em ordem.</h2>
@@ -74,7 +77,6 @@ export function LoginForm({
             Orçamento, notas fiscais, fotos e relatórios no mesmo lugar, prontos para entregar ao financiador.
           </p>
         </div>
-        <p className="relative z-10 hidden text-sm text-[#DAD8F0] lg:block">Sistemas que põem o trabalho em ordem.</p>
         {/* camadas: o recurso gráfico da marca */}
         <div
           aria-hidden
