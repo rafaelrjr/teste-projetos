@@ -64,23 +64,23 @@ export function LoginForm({
   return (
     <div className="grid min-h-screen bg-[#F3F2FB] lg:grid-cols-[1.05fr_1fr]">
       {/* Painel da marca Peo Sistemas */}
-      <aside className="relative flex flex-col justify-between overflow-hidden bg-[#12123A] px-8 py-8 text-white lg:px-14 lg:py-12">
+      <aside className="relative flex flex-col overflow-hidden bg-[#12123A] px-8 py-8 text-white lg:px-14 lg:pb-52 lg:pt-12">
         <div className="relative z-10">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/peo-sistemas-horizontal-fundo-escuro.svg" alt="Peo Sistemas" className="h-12 w-auto lg:h-[68px]" />
           <p className="mt-3 text-sm text-[#DAD8F0] lg:text-base">Sistemas que põem o trabalho em ordem.</p>
         </div>
-        <div className="relative z-10 hidden max-w-md lg:block">
+        <div className="relative z-10 mt-14 hidden max-w-md lg:block xl:mt-20">
           <p className="mb-4 text-sm font-medium text-[#FFB400]">{PRODUCT_NAME}</p>
           <h2 className="text-4xl font-extrabold leading-[1.1] tracking-tight">Seus projetos e a prestação de contas, em ordem.</h2>
           <p className="mt-4 text-base leading-relaxed text-[#DAD8F0]">
-            Orçamento, notas fiscais, fotos e relatórios no mesmo lugar, prontos para entregar ao financiador.
+            Orçamentos, notas fiscais, fotos e relatórios no mesmo lugar, prontos para entregar ao financiador.
           </p>
         </div>
         {/* camadas: o recurso gráfico da marca */}
         <div
           aria-hidden
-          className="pointer-events-none absolute -bottom-6 left-0 right-0 hidden h-56 bg-[#3B33D6] lg:block"
+          className="pointer-events-none absolute -bottom-6 left-0 right-0 hidden h-44 bg-[#3B33D6] lg:block"
           style={{
             WebkitMaskImage: 'repeating-linear-gradient(to bottom,#000 0,#000 28px,transparent 28px,transparent 40px)',
             maskImage: 'repeating-linear-gradient(to bottom,#000 0,#000 28px,transparent 28px,transparent 40px)',
