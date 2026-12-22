@@ -34,7 +34,7 @@ export const TEMPLATES: Record<TemplateKey, { label: string; description: string
     recipient: 'Secretaria Municipal responsável',
   },
   estadual: {
-    label: 'Emenda estadual / fundo estadual (FEI e similares)',
+    label: 'Emenda estadual / recursos de edital (FEI, FIA e similares)',
     description: 'Transferência estadual com prestação de contas final.',
     docs: ['execucao_objeto', 'execucao_financeira', 'metas', 'bens', 'final', 'resultados', 'fotografico', 'oficio'],
     recipient: 'Secretaria de Estado responsável',
@@ -70,7 +70,7 @@ function norm(s: string) {
 // Quando a fonte não tem modelo escolhido, adivinha pelo nome.
 export function guessTemplate(fundingName: string | null | undefined): TemplateKey {
   const n = norm(fundingName ?? '');
-  if (/estadual|estado|fei\b|sigef/.test(n)) return 'estadual';
+  if (/estadual|estado|fei\b|fia\b|sigef/.test(n)) return 'estadual';
   if (/emenda|municipal|prefeitura|fomento|colaboracao|fundo publico|convenio/.test(n)) return 'municipal';
   if (/empresa|patrocin|privad/.test(n)) return 'empresa';
   if (/doac/.test(n)) return 'doacao';

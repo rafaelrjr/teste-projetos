@@ -3,22 +3,24 @@
 import exifr from 'exifr';
 import { resizeAndCompressImage } from '@/lib/utils/image-resize';
 
-// Descobre a data em que a FOTO foi tirada: primeiro nos metadados EXIF da câmera;
-// se o arquivo não tiver (WhatsApp, print, app que não grava), usa a data do próprio
-// arquivo no aparelho, que na maioria dos celulares é a data em que foi feita.
-async function readCaptureDate(file: File): Promise<Date | null> {
+// Data em que a FOTO foi tirada, lida dos metadados (EXIF) da câmera/celular.
+// Prints, imagens de WhatsApp e fotos editadas costumam não ter; nesse caso devolve null.
+export async function readCaptureDate(file: File): Promise<Date | null> {
   try {
     const exifData = await exifr.parse(file, { pick: ['DateTimeOriginal', 'CreateDate'] }).catch(() => null);
     const captureDate: unknown = exifData?.DateTimeOriginal ?? exifData?.CreateDate ?? null;
     if (captureDate instanceof Date && !Number.isNaN(captureDate.getTime())) return captureDate;
   } catch {
-    // segue para a data do arquivo
-  }
-  if (file.lastModified > 0) {
-    const d = new Date(file.lastModified);
-    if (!Number.isNaN(d.getTime())) return d;
+    // sem metadados
   }
   return null;
+}
+
+// "AAAA-MM-DD" (campo de data) -> Date ao meio-dia, para não virar o dia anterior por fuso.
+export function dateFromInput(value: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
 }
 
 function isoDay(d: Date) {
@@ -53,8 +55,9 @@ export type PreparedPhoto = { file: File; takenAt: string | null; stamped: boole
 
 // Redimensiona + estampa a data + comprime (via resizeAndCompressImage).
 // Usado nas fotos de comprovação de projeto.
-export async function prepareProjectPhoto(file: File): Promise<PreparedPhoto> {
-  const date = await readCaptureDate(file);
+// fallbackDate: usada só quando a foto não tem data nos metadados (informada pelo usuário ou hoje).
+export async function prepareProjectPhoto(file: File, fallbackDate?: Date): Promise<PreparedPhoto> {
+  const date = (await readCaptureDate(file)) ?? fallbackDate ?? null;
   const label = date ? date.toLocaleDateString('pt-BR') : null;
   let stamped = false;
   const result = await resizeAndCompressImage(file, {
