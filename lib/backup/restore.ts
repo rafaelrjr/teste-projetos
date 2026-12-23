@@ -23,6 +23,8 @@ export const RESTORE_TABLES = [
   'projects',
   'project_documents',
   'project_requirements',
+  'project_goals',
+  'project_disbursements',
   'budget_items',
   'invoices',
   'invoice_items',
@@ -100,7 +102,7 @@ export async function restoreRows(
 export async function readBackupTable(admin: Admin, backupId: string, table: string): Promise<Record<string, unknown>[]> {
   const { data, error } = await admin.storage.from('backups').download(`${backupId}/data/${table}.json`);
   // Backups feitos antes das listas cadastráveis não têm este arquivo — tudo bem.
-  if ((error || !data) && table === 'vocabulary_items') return [];
+  if ((error || !data) && ['vocabulary_items', 'project_goals', 'project_disbursements'].includes(table)) return [];
   if (error || !data) throw new Error(`Backup sem os dados de ${table}.`);
   return JSON.parse(await data.text());
 }

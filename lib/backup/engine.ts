@@ -19,6 +19,8 @@ const TABLES = [
   'projects',
   'budget_items',
   'project_requirements',
+  'project_goals',
+  'project_disbursements',
   'project_documents',
   'invoices',
   'invoice_items',

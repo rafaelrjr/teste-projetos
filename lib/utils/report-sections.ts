@@ -3,6 +3,7 @@
 // e a barra de opções (navegador) para os dois sempre concordarem.
 export const REPORT_SECTIONS = [
   { key: 'resumo', label: 'Resumo' },
+  { key: 'plano', label: 'Plano de trabalho, metas e andamento' },
   { key: 'orcamento', label: 'Itens do orçamento — previsto x executado' },
   { key: 'notas', label: 'Notas fiscais e pagamentos' },
   { key: 'fornecedores', label: 'Documentação de fornecedores — orçamentos, CNDs e regularidade' },

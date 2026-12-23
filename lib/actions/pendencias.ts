@@ -126,6 +126,24 @@ export async function getProjectChecklist(projectId: string): Promise<Pendency[]
     });
   }
 
+  // Metas do plano de trabalho
+  if (isActive) {
+    const { data: goalRows, error: goalError } = await supabase
+      .from('project_goals')
+      .select('id, number, end_date, status')
+      .eq('project_id', projectId);
+    if (!goalError) {
+      if ((goalRows ?? []).length === 0) {
+        pendencies.push({ id: 'metas', severity: 'info', projectId, description: 'Nenhuma meta cadastrada no plano de trabalho' });
+      }
+      for (const g of goalRows ?? []) {
+        if (g.end_date && daysUntil(g.end_date) < 0 && !['cumprida', 'superada', 'parcial', 'nao_cumprida'].includes(g.status)) {
+          pendencies.push({ id: `meta-${g.id}`, severity: 'atencao', projectId, description: `Meta ${g.number} passou do prazo sem situação final registrada` });
+        }
+      }
+    }
+  }
+
   // Requisitos do edital marcados como pendentes
   for (const req of requirements ?? []) {
     if (req.status === 'pendente') {

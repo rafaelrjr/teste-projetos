@@ -6,7 +6,8 @@ import { vocabLabels, customFieldRows } from '@/lib/vocabulary';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
 import { signReportPaths, fileKind } from '@/lib/utils/report-files';
 import { summarizeFinance, percentOf } from '@/lib/utils/financeiro';
-import { TEMPLATES, isTemplateKey, resolveTemplate, type DocKey } from '@/lib/utils/report-templates';
+import { TEMPLATES, CHECKLISTS, isTemplateKey, resolveTemplate, type DocKey } from '@/lib/utils/report-templates';
+import { GOAL_STATUS, MONTHS, goalPercent } from '@/lib/utils/metas';
 import { PRODUCT_NAME } from '@/lib/product';
 import { getEntitlements } from '@/lib/billing/entitlements';
 import { hasFeature } from '@/lib/billing/features';
@@ -14,7 +15,7 @@ import { UpgradeNotice } from '@/components/billing/upgrade-notice';
 import { PrestacaoToolbar } from '@/components/prestacao/prestacao-toolbar';
 import { EditableBlock, EditableCell, AiScope } from '@/components/prestacao/editable-block';
 import { PhotoFrame } from '@/components/prestacao/photo-frame';
-import type { BudgetItem, Invoice, InvoiceItem, ProjectPhoto } from '@/lib/types/projeto';
+import type { BankStatement, BudgetItem, Invoice, InvoiceItem, ProjectDisbursement, ProjectGoal, ProjectPhoto, SupplierDocument } from '@/lib/types/projeto';
 
 const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -106,6 +107,10 @@ export default async function PrestacaoPage({
     .slice()
     .sort((a, b) => (a.issue_date ?? '').localeCompare(b.issue_date ?? ''));
   const photos = ((project.project_photos ?? []) as ProjectPhoto[]).slice().sort((a, b) => a.uploaded_at.localeCompare(b.uploaded_at));
+  const goals = ((project.project_goals ?? []) as ProjectGoal[]).slice().sort((a, b) => a.number - b.number);
+  const disbursements = ((project.project_disbursements ?? []) as ProjectDisbursement[]).slice().sort((a, b) => a.year * 12 + a.month - (b.year * 12 + b.month));
+  const bankStatements = (project.bank_statements ?? []) as BankStatement[];
+  const supplierDocs = (project.supplier_documents ?? []) as SupplierDocument[];
   const itemName = new Map(budgetItems.map((b) => [b.id, b]));
   const fin = summarizeFinance(budgetItems, invoices);
 
@@ -139,6 +144,47 @@ export default async function PrestacaoPage({
       ]}
     />
   );
+
+  const goalsTable =
+    goals.length === 0 ? (
+      <p className="mb-2 text-sm text-gray-500">Nenhuma meta cadastrada no plano de trabalho do projeto. Cadastre na aba Plano de trabalho para esta tabela sair preenchida.</p>
+    ) : (
+      <table className="mb-2 w-full text-xs">
+        <thead>
+          <tr className="border-b border-gray-300 text-left text-gray-600">
+            <th className="py-1">Meta</th><th>Indicador</th><th className="text-right">Previsto</th><th className="text-right">Realizado</th><th className="text-right">%</th><th className="pl-2">Situação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {goals.map((g) => (
+            <tr key={g.id} className="break-inside-avoid border-b border-gray-100 align-top">
+              <td className="py-1 pr-2">
+                {g.number}. {g.description}
+                {g.result_notes && <span className="block text-gray-500">{g.result_notes}</span>}
+                {g.verification_means && <span className="block text-gray-400">Verificação: {g.verification_means}</span>}
+              </td>
+              <td className="pr-2">{g.physical_indicator ?? '—'}</td>
+              <td className="text-right">{num(g.quantity_planned)}{g.unit ? ` ${g.unit}` : ''}</td>
+              <td className="text-right">{num(g.quantity_achieved)}</td>
+              <td className="text-right">{goalPercent(g)}%</td>
+              <td className="pl-2">{GOAL_STATUS[g.status]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+
+  const byCategory = (() => {
+    const m = new Map<string, { planned: number; executed: number }>();
+    for (const b of budgetItems) {
+      const k = catLabels[b.category] ?? b.category;
+      const cur = m.get(k) ?? { planned: 0, executed: 0 };
+      cur.planned += Number(b.quantity_planned) * Number(b.unit_value_planned);
+      cur.executed += Number(b.total_value_executed);
+      m.set(k, cur);
+    }
+    return [...m.entries()];
+  })();
 
   const resumoFinanceiro = (
     <>
@@ -193,8 +239,30 @@ export default async function PrestacaoPage({
                 {head}
                 <H>1. Identificação</H>
                 {identificacao}
-                <H>2. Ações realizadas</H>
-                <EditableBlock placeholder="Descreva as ações realizadas no período, relacionando-as às metas do plano de trabalho." lines={10} />
+                <H>2. Resumo do que foi executado no período</H>
+                <EditableBlock placeholder="Descreva as ações realizadas no período, relacionando-as às metas do plano de trabalho." lines={8} />
+                <H>3. Comparativo entre metas previstas e realizadas</H>
+                {goalsTable}
+                <EditableBlock placeholder="Justifique as metas não cumpridas ou cumpridas parcialmente e informe as providências para corrigir." lines={3} />
+                <H>4. Público atendido</H>
+                <KV rows={[['Público-alvo previsto', project.target_audience as string | null], ['Beneficiários previstos', project.beneficiaries_planned ? num(Number(project.beneficiaries_planned)) : null], ['Local de execução', project.execution_location as string | null]]} />
+                <EditableBlock placeholder="Quantidade e perfil das pessoas efetivamente atendidas (previsto × realizado)." lines={3} />
+                <H>5. Avaliação dos resultados</H>
+                <EditableBlock placeholder="Resultados alcançados em relação aos esperados e como foram verificados (listas de presença, fotos, registros)." lines={5} />
+                <H>6. Dificuldades e providências</H>
+                <EditableBlock placeholder="Dificuldades encontradas na execução e como foram superadas." lines={3} />
+                <H>7. Execução do orçamento por categoria</H>
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-gray-300 text-left text-gray-600"><th className="py-1">Categoria</th><th className="text-right">Previsto</th><th className="text-right">Executado</th><th className="text-right">Saldo</th></tr>
+                  </thead>
+                  <tbody>
+                    {byCategory.map(([k, v]) => (
+                      <tr key={k} className="border-b border-gray-100"><td className="py-1">{k}</td><td className="text-right">{money(v.planned)}</td><td className="text-right">{money(v.executed)}</td><td className="text-right">{money(v.planned - v.executed)}</td></tr>
+                    ))}
+                    <tr className="font-bold"><td className="pt-2">Total</td><td className="text-right">{money(fin.planned)}</td><td className="text-right">{money(fin.executed)}</td><td className="text-right">{money(fin.planned - fin.executed)}</td></tr>
+                  </tbody>
+                </table>
                 <Signature org={orgName} />
               </Doc>
             );
@@ -242,11 +310,124 @@ export default async function PrestacaoPage({
               </Doc>
             );
 
+          if (d === 'relacao_pagamentos') {
+            const paid = invoices.filter((i) => i.payment_status === 'pago');
+            const open = invoices.filter((i) => i.payment_status !== 'pago');
+            const totalPaid = paid.reduce((t, i) => t + Number(i.value), 0);
+            return (
+              <Doc key={d} projectId={project.id} title="Relação de pagamentos">
+                {head}
+                <KV rows={[['Projeto', project.title], ['Instrumento', instrument], ['Período', period]]} />
+                <H>Recursos recebidos</H>
+                {disbursements.length === 0 ? (
+                  <p className="text-sm text-gray-500">Nenhuma parcela cadastrada no cronograma de desembolso. Valor aprovado: {money(approved)}{counterpart > 0 ? `; contrapartida: ${money(counterpart)}` : ''}.</p>
+                ) : (
+                  <table className="w-full text-xs">
+                    <thead><tr className="border-b border-gray-300 text-left text-gray-600"><th className="py-1">Mês</th><th className="text-right">Repasse</th><th className="text-right">Contrapartida</th><th className="pl-3">Situação</th></tr></thead>
+                    <tbody>
+                      {disbursements.map((x) => (
+                        <tr key={x.id} className="border-b border-gray-100"><td className="py-1 capitalize">{MONTHS[x.month - 1]}/{x.year}</td><td className="text-right">{money(Number(x.value_grantor))}</td><td className="text-right">{money(Number(x.value_counterpart))}</td><td className="pl-3">{x.received ? 'Recebido' : 'Previsto'}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                <H>Pagamentos realizados</H>
+                {paid.length === 0 ? (
+                  <p className="text-sm text-gray-500">Nenhum pagamento registrado.</p>
+                ) : (
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-gray-300 text-left text-gray-600">
+                        <th className="py-1">Nº</th><th>Data</th><th>Fornecedor / CNPJ ou CPF</th><th>Documento</th><th>Descrição</th><th className="text-right">Valor</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paid.map((inv, n) => (
+                        <tr key={inv.id} className="break-inside-avoid border-b border-gray-100 align-top">
+                          <td className="py-1 pr-1">{n + 1}</td>
+                          <td className="pr-2">{date(inv.payment_date)}</td>
+                          <td className="pr-2">{inv.supplier_name}{inv.supplier_document ? <span className="block text-gray-500">{inv.supplier_document}</span> : null}</td>
+                          <td className="pr-2">NF {inv.invoice_number ?? 's/nº'}<span className="block text-gray-500">{date(inv.issue_date)}</span></td>
+                          <td className="pr-2">{(inv.invoice_items ?? []).map((it) => itemName.get(it.budget_item_id)?.item_name).filter(Boolean).join('; ') || '—'}</td>
+                          <td className="text-right">{money(Number(inv.value))}</td>
+                        </tr>
+                      ))}
+                      <tr className="font-bold"><td colSpan={5} className="pt-2 text-right">Total pago</td><td className="pt-2 text-right">{money(totalPaid)}</td></tr>
+                    </tbody>
+                  </table>
+                )}
+                {open.length > 0 && (
+                  <p className="mt-2 text-xs text-gray-500">Notas ainda sem pagamento registrado: {open.length} ({money(open.reduce((t, i) => t + Number(i.value), 0))}). Registre o pagamento no sistema antes de protocolar.</p>
+                )}
+                <H>Observações</H>
+                <EditableBlock placeholder="Forma de pagamento (transferência, PIX), rendimentos, tarifas bancárias e devoluções, se houver." lines={3} />
+                <Signature org={orgName} />
+              </Doc>
+            );
+          }
+
+          if (d === 'declaracao')
+            return (
+              <Doc key={d} projectId={project.id} title="Declaração de aplicação dos recursos">
+                {head}
+                <h2 className="mb-4 mt-2 text-center text-base font-bold text-gray-900">DECLARAÇÃO</h2>
+                <EditableBlock
+                  ai={false}
+                  lines={8}
+                  placeholder="Texto da declaração"
+                  defaultText={`A ${orgName}${org?.cnpj ? `, inscrita no CNPJ ${org.cnpj},` : ''} declara, sob as penas da lei, que os recursos recebidos por meio do instrumento${instrument ? ` ${instrument}` : ''}${project.process_number ? ` (Processo nº ${project.process_number})` : ''}, destinados ao projeto "${project.title}", no valor de ${money(approved)}, foram aplicados exclusivamente no cumprimento do objeto pactuado, conforme o plano de trabalho aprovado, e que os documentos originais das receitas e despesas permanecem arquivados na sede da entidade, à disposição dos órgãos de controle pelo prazo previsto no instrumento e na legislação aplicável.`}
+                />
+                <Signature org={orgName} />
+              </Doc>
+            );
+
+          if (d === 'checklist') {
+            const items = CHECKLISTS[template];
+            const allPaid = invoices.length > 0 && invoices.every((i) => i.payment_status === 'pago');
+            const unpaid = invoices.filter((i) => i.payment_status !== 'pago').length;
+            const check = (it: (typeof items)[number]): { ok: boolean | null; text: string } => {
+              if (it.auto === 'notas') return invoices.length ? { ok: true, text: `${invoices.length} nota(s) lançada(s)` } : { ok: false, text: 'Nenhuma nota lançada' };
+              if (it.auto === 'pagos') return allPaid ? { ok: true, text: 'Todas as notas com pagamento registrado' } : { ok: false, text: invoices.length ? `${unpaid} nota(s) sem pagamento registrado` : 'Nenhuma nota lançada' };
+              if (it.auto === 'extratos') return bankStatements.length ? { ok: true, text: `${bankStatements.length} extrato(s) anexado(s)` } : { ok: false, text: 'Nenhum extrato anexado' };
+              if (it.auto === 'fotos') return photos.length ? { ok: true, text: `${photos.length} foto(s)` } : { ok: false, text: 'Nenhuma foto' };
+              if (it.auto === 'fornecedores') return supplierDocs.length ? { ok: true, text: `${supplierDocs.length} documento(s)` } : { ok: false, text: 'Nenhum documento de fornecedor' };
+              if (it.auto === 'metas') return goals.length ? { ok: true, text: `${goals.length} meta(s) cadastrada(s)` } : { ok: false, text: 'Nenhuma meta cadastrada' };
+              if (it.doc) return has(it.doc) ? { ok: true, text: 'Neste conjunto' } : { ok: null, text: 'Não selecionado' };
+              return { ok: null, text: 'Conferir' };
+            };
+            return (
+              <Doc key={d} projectId={project.id} title="Lista de documentos a anexar">
+                {head}
+                <KV rows={[['Projeto', project.title], ['Instrumento', instrument], ['Modelo', TEMPLATES[template].label]]} />
+                <table className="w-full text-xs">
+                  <thead><tr className="border-b border-gray-300 text-left text-gray-600"><th className="w-6 py-1" /><th>Documento</th><th className="pl-2">No sistema</th></tr></thead>
+                  <tbody>
+                    {items.map((it) => {
+                      const c = check(it);
+                      const withDoc = it.auto && it.doc ? (has(it.doc) ? ' · gerado neste conjunto' : '') : '';
+                      return (
+                        <tr key={it.label} className="break-inside-avoid border-b border-gray-100 align-top">
+                          <td className="py-1.5 text-base leading-none">{c.ok ? '☑' : '☐'}</td>
+                          <td className="py-1.5 pr-2">{it.label}{it.note && <span className="block text-gray-500">{it.note}</span>}</td>
+                          <td className="py-1.5 pl-2 text-gray-600">{c.text}{withDoc}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <p className="mt-3 text-xs text-gray-500">Esta lista é um ponto de partida. Cada termo, edital ou decreto pode pedir documentos a mais ou a menos: confira o texto do seu instrumento antes de protocolar.</p>
+              </Doc>
+            );
+          }
+
           if (d === 'metas')
             return (
               <Doc key={d} projectId={project.id} title="Cumprimento das metas físicas">
                 {head}
                 <KV rows={[['Projeto', project.title], ['Instrumento', instrument]]} />
+                <H>Metas do plano de trabalho</H>
+                {goalsTable}
+                <H>Itens do orçamento</H>
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b border-gray-300 text-left text-gray-600">

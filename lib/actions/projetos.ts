@@ -26,6 +26,9 @@ const projectBaseSchema = z.object({
   counterpart_value: z.coerce.number().min(0).max(9_999_999_999).default(0),
   year: z.coerce.number().int().min(2000, 'Ano inválido').max(2100, 'Ano inválido'),
   notes: z.string().max(5000).optional(),
+  justification: z.string().max(8000).optional(),
+  general_objective: z.string().max(8000).optional(),
+  target_audience: z.string().max(8000).optional(),
 });
 
 // Regras entre campos: a vigência não pode terminar antes de começar.
@@ -54,6 +57,9 @@ function sanitizeForDb(data: z.infer<typeof projectSchema>) {
     'term_number',
     'tr_number',
     'notes',
+    'justification',
+    'general_objective',
+    'target_audience',
   ]) {
     if (sanitized[key] === '') sanitized[key] = null;
   }
@@ -184,7 +190,7 @@ export async function getProjectById(id: string) {
   const { data, error } = await supabase
     .from('projects')
     .select(
-      '*, funding_sources(*), project_statuses(*), budget_items(*), project_documents(*), project_requirements(*), invoices(*, invoice_items(*)), project_photos(*), bank_statements(*), supplier_documents(*)'
+      '*, funding_sources(*), project_statuses(*), budget_items(*), project_documents(*), project_requirements(*), invoices(*, invoice_items(*)), project_photos(*), bank_statements(*), supplier_documents(*), project_goals(*), project_disbursements(*)'
     )
     .eq('id', id)
     .single();

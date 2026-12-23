@@ -12,6 +12,7 @@ import { getVocabulary } from '@/lib/actions/vocabulario';
 import { vocabLabels } from '@/lib/vocabulary';
 import { summarizeFinance, percentOf } from '@/lib/utils/financeiro';
 import { PRODUCT_NAME } from '@/lib/product';
+import { GOAL_STATUS, MONTHS, goalPercent } from '@/lib/utils/metas';
 import type {
   BudgetItem,
   Invoice,
@@ -21,6 +22,8 @@ import type {
   ProjectDocument,
   SupplierDocument,
   BankStatement,
+  ProjectGoal,
+  ProjectDisbursement,
 } from '@/lib/types/projeto';
 
 function formatCurrency(value: number) {
@@ -210,6 +213,71 @@ export default async function RelatorioPage({
               <div><p className="text-gray-400">A pagar</p><p className="mt-0.5 font-semibold text-gray-800">{formatCurrency(fin.pending)}</p></div>
               <div><p className="text-gray-400">Saldo</p><p className="mt-0.5 font-semibold text-gray-800">{formatCurrency(project.approved_value - totalExecuted)}</p></div>
             </div>
+          </Section>
+        )}
+
+        {has('plano') && (
+          <Section sectionKey="plano">
+            {(() => {
+              const p = project as unknown as Record<string, string | number | null | undefined>;
+              const goals = ((project.project_goals ?? []) as ProjectGoal[]).slice().sort((a, b) => a.number - b.number);
+              const disb = ((project.project_disbursements ?? []) as ProjectDisbursement[]).slice().sort((a, b) => a.year * 12 + a.month - (b.year * 12 + b.month));
+              const texts: [string, string | number | null | undefined][] = [
+                ['Justificativa', p.justification],
+                ['Objetivo geral', p.general_objective],
+                ['Objetivos específicos', p.specific_objectives],
+                ['Público-alvo', [p.target_audience, p.beneficiaries_planned ? `Beneficiários previstos: ${p.beneficiaries_planned}` : ''].filter(Boolean).join(' — ')],
+                ['Local de execução', p.execution_location],
+                ['Resultados esperados', p.expected_results],
+                ['Monitoramento e avaliação', p.monitoring_methods],
+              ];
+              const filled = texts.filter(([, v]) => v && String(v).trim());
+              return (
+                <>
+                  {filled.length === 0 && goals.length === 0 && <p className="text-sm text-gray-400">Plano de trabalho ainda não preenchido.</p>}
+                  {filled.map(([k, v]) => (
+                    <div key={k} className="mb-3 text-sm">
+                      <p className="text-gray-400">{k}</p>
+                      <p className="mt-0.5 whitespace-pre-line text-gray-800">{String(v)}</p>
+                    </div>
+                  ))}
+                  {goals.length > 0 && (
+                    <div className="mb-4 overflow-x-auto">
+                      <table className="w-full min-w-[500px] border-collapse text-sm">
+                        <thead>
+                          <tr className="border-b border-gray-300 text-left text-xs text-gray-500">
+                            <th className="py-1.5 pr-2">Meta</th><th className="pr-2">Indicador</th><th className="pr-2 text-right">Previsto</th><th className="pr-2 text-right">Realizado</th><th className="pr-2 text-right">%</th><th>Situação</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {goals.map((g) => (
+                            <tr key={g.id} className="border-b border-gray-100 align-top">
+                              <td className="py-1.5 pr-2">{g.number}. {g.description}{g.result_notes ? <span className="block text-xs text-gray-500">{g.result_notes}</span> : null}</td>
+                              <td className="pr-2 text-gray-600">{g.physical_indicator ?? '—'}</td>
+                              <td className="pr-2 text-right tabular-nums">{Number(g.quantity_planned).toLocaleString('pt-BR')}{g.unit ? ` ${g.unit}` : ''}</td>
+                              <td className="pr-2 text-right tabular-nums">{Number(g.quantity_achieved).toLocaleString('pt-BR')}</td>
+                              <td className="pr-2 text-right tabular-nums">{goalPercent(g)}%</td>
+                              <td>{GOAL_STATUS[g.status]}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {disb.length > 0 && (
+                    <div className="text-sm">
+                      <p className="mb-1 text-gray-400">Cronograma de desembolso</p>
+                      {disb.map((d) => (
+                        <p key={d.id} className="text-gray-800">
+                          <span className="capitalize">{MONTHS[d.month - 1]}</span>/{d.year}: {formatCurrency(Number(d.value_grantor))}
+                          {Number(d.value_counterpart) > 0 ? ` + contrapartida ${formatCurrency(Number(d.value_counterpart))}` : ''} — {d.received ? 'recebido' : 'previsto'}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </Section>
         )}
 

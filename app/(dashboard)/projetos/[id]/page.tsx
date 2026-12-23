@@ -27,6 +27,12 @@ import { AIAnalysisPanel } from '@/components/projetos/ai-analysis-panel';
 import { RequirementForm } from '@/components/projetos/requirement-form';
 import { DeleteProjectButton } from '@/components/projetos/delete-project-button';
 import { RequirementList } from '@/components/projetos/requirement-list';
+import { PlanForm } from '@/components/projetos/plan-form';
+import { GoalsSection } from '@/components/projetos/goals-section';
+import { DisbursementSection } from '@/components/projetos/disbursement-section';
+import { PortalGuide, type PortalGuideData } from '@/components/projetos/portal-guide';
+import { PORTALS, PORTAL_FIELDS, portalFieldStatus, type PortalKey, type PortalCtx } from '@/lib/utils/portais';
+import { goalPercent } from '@/lib/utils/metas';
 import { summarizeFinance, percentOf } from '@/lib/utils/financeiro';
 import { PublicVerificationCard } from '@/components/projetos/public-verification-card';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
@@ -41,6 +47,9 @@ import type {
   ProjectPhoto,
   BankStatement,
   SupplierDocument,
+  Project,
+  ProjectGoal,
+  ProjectDisbursement,
 } from '@/lib/types/projeto';
 
 function formatCurrency(value: number) {
@@ -73,6 +82,8 @@ export default async function ProjetoDetalhePage({
   const photos = await resolvePhotoUrls((project.project_photos ?? []) as ProjectPhoto[]);
   const bankStatements = (project.bank_statements ?? []) as BankStatement[];
   const supplierDocuments = (project.supplier_documents ?? []) as SupplierDocument[];
+  const goals = ((project.project_goals ?? []) as ProjectGoal[]).slice().sort((a, b) => a.number - b.number);
+  const disbursements = (project.project_disbursements ?? []) as ProjectDisbursement[];
   const checklist = await getProjectChecklist(project.id);
   const dismissedPendencies = await listDismissedPendencies(project.id).catch(() => []);
   const timeline = await getProjectTimeline(project.id);
@@ -89,6 +100,25 @@ export default async function ProjetoDetalhePage({
   const executedPct = Math.min(100, executedPctRaw);
   const customRows = customFieldRows(vocab, (project as { custom_values?: Record<string, string> | null }).custom_values);
   const checklistOf = (prefix: string) => checklist.filter((c) => c.id.startsWith(prefix)).length;
+
+  const portalCtx: PortalCtx = {
+    project: project as unknown as Project,
+    goals,
+    disbursements,
+    budgetItems,
+    categoryLabels: vocabLabels(vocab, 'budget_category'),
+  };
+  const portalGuides: PortalGuideData[] = (Object.keys(PORTALS) as PortalKey[]).map((k) => ({
+    key: k,
+    label: PORTALS[k].label,
+    description: PORTALS[k].description,
+    missing: portalFieldStatus(k, portalCtx).missing,
+    sections: PORTAL_FIELDS[k].map((sec) => ({
+      section: sec.section,
+      fields: sec.fields.map((f) => ({ label: f.label, hint: f.hint, required: f.required, text: f.value(portalCtx) })),
+    })),
+  }));
+  const goalsDone = goals.filter((g) => g.status === 'cumprida' || g.status === 'superada').length;
 
   const tabs: ProjectTab[] = [
     {
@@ -203,6 +233,36 @@ export default async function ProjetoDetalhePage({
             readOnly={!canEdit}
           />
         </Section>
+      ),
+    },
+    {
+      id: 'plano',
+      label: 'Plano de trabalho',
+      count: goals.length,
+      content: (
+        <>
+          <Section title="Metas e andamento" description="Cada meta tem indicador, quantidade e prazo. Atualize o andamento durante a execução: ele alimenta o relatório e a prestação de contas.">
+            {goals.length > 0 && (
+              <p className="mb-3 text-sm text-gray-600">
+                {goalsDone} de {goals.length} {goals.length === 1 ? 'meta cumprida' : 'metas cumpridas'}
+                {goals.length > 0 && ` · média de ${Math.round(goals.reduce((s, g) => s + Math.min(100, goalPercent(g)), 0) / goals.length)}% realizado`}
+              </p>
+            )}
+            <GoalsSection projectId={project.id} goals={goals} readOnly={!canEdit} />
+          </Section>
+
+          <Section title="Cronograma de desembolso" description="Quando cada repasse está previsto e se já foi recebido.">
+            <DisbursementSection projectId={project.id} items={disbursements} readOnly={!canEdit} />
+          </Section>
+
+          <Section title="Textos do plano" description="Objeto, justificativa, objetivos, público e resultados. São os mesmos campos pedidos pelo GovGestão, SIGEF/SC e Transferegov.">
+            <PlanForm project={project as unknown as Project} readOnly={!canEdit} />
+          </Section>
+
+          <Section title="Roteiro para os portais" description="Os campos de cada sistema, na ordem da tela, com o texto pronto para copiar e colar.">
+            <PortalGuide portals={portalGuides} />
+          </Section>
+        </>
       ),
     },
     {

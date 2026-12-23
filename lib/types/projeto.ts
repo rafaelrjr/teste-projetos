@@ -43,6 +43,17 @@ export type Project = {
   year: number;
   notes: string | null;
   custom_values?: Record<string, string> | null;
+  justification?: string | null;
+  general_objective?: string | null;
+  specific_objectives?: string | null;
+  target_audience?: string | null;
+  beneficiaries_planned?: number | null;
+  execution_location?: string | null;
+  expected_results?: string | null;
+  monitoring_methods?: string | null;
+  technical_capacity?: string | null;
+  counterpart_description?: string | null;
+  other_information?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -163,4 +174,33 @@ export type ProjectFinancialSummary = {
   total_executed: number;
   balance: number;
   execution_percentage: number;
+};
+
+export type GoalStatus = 'nao_iniciada' | 'em_andamento' | 'cumprida' | 'parcial' | 'superada' | 'nao_cumprida';
+
+export type ProjectGoal = {
+  id: string;
+  project_id: string;
+  number: number;
+  description: string;
+  physical_indicator: string | null;
+  unit: string | null;
+  quantity_planned: number;
+  quantity_achieved: number;
+  start_date: string | null;
+  end_date: string | null;
+  execution_description: string | null;
+  verification_means: string | null;
+  result_notes: string | null;
+  status: GoalStatus;
+};
+
+export type ProjectDisbursement = {
+  id: string;
+  project_id: string;
+  year: number;
+  month: number;
+  value_grantor: number;
+  value_counterpart: number;
+  received: boolean;
 };
