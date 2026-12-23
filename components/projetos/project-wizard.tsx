@@ -32,10 +32,13 @@ type Values = {
   approved_value: string;
   counterpart_value: string;
   notes: string;
+  justification: string;
+  general_objective: string;
+  target_audience: string;
 };
 
 const input = 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none';
-const STEP_TITLES = ['Identificação', 'Sobre o projeto', 'Documento de formalização', 'Prazos', 'Valores', 'Conferir e criar'];
+const STEP_TITLES = ['Identificação', 'Sobre o projeto', 'Documento de formalização', 'Prazos', 'Valores', 'Plano de trabalho', 'Conferir e criar'];
 
 // Botão "Novo projeto": pergunta se a pessoa quer ajuda. Com ajuda abre o
 // assistente; sem ajuda leva ao formulário completo.
@@ -152,6 +155,9 @@ function ProjectWizard({
     approved_value: '',
     counterpart_value: '',
     notes: '',
+    justification: '',
+    general_objective: '',
+    target_audience: '',
   });
 
   const set = (k: keyof Values) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -227,6 +233,9 @@ function ProjectWizard({
     ['Vigência', v.start_date || v.end_date ? `${date(v.start_date) || '?'} a ${date(v.end_date) || '?'}` : ''],
     ['Valor aprovado', money(v.approved_value)],
     ['Contrapartida', money(v.counterpart_value)],
+    ['Justificativa', v.justification],
+    ['Objetivo geral', v.general_objective],
+    ['Público-alvo', v.target_audience],
   ];
 
   return (
@@ -383,6 +392,23 @@ function ProjectWizard({
                 onChange={(raw) => setV((p) => ({ ...p, counterpart_value: raw }))}
                 className="w-full rounded-md border border-gray-300 py-2 pr-3 text-sm focus:border-brand focus:outline-none"
               />
+            </HelpField>
+          </>
+        )}
+
+        {step === 5 && (
+          <>
+            <p className="text-sm text-gray-600">
+              Os portais de parcerias (GovGestão, SIGEF/SC e Transferegov) pedem estes textos. Preencha o que já tiver; as metas, o cronograma de desembolso e os demais campos ficam na aba Plano de trabalho do projeto.
+            </p>
+            <HelpField label="Justificativa" optional hint="O problema ou a necessidade que o projeto resolve, o território e quem é afetado." example="Os idosos da entidade precisam de equipamentos para as atividades diárias de cuidado e convivência.">
+              <textarea value={v.justification} onChange={set('justification')} rows={4} className={input} />
+            </HelpField>
+            <HelpField label="Objetivo geral" optional hint="Uma frase com o propósito central, começando com um verbo no infinitivo." example="Melhorar as condições de cuidado e convivência dos idosos atendidos.">
+              <textarea value={v.general_objective} onChange={set('general_objective')} rows={2} className={input} />
+            </HelpField>
+            <HelpField label="Público-alvo" optional hint="Quem será beneficiado e quantas pessoas, se souber." example="60 idosos residentes na instituição.">
+              <textarea value={v.target_audience} onChange={set('target_audience')} rows={2} className={input} />
             </HelpField>
           </>
         )}
