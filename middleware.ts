@@ -34,6 +34,7 @@ export async function middleware(request: NextRequest) {
   // projetos nem nada editável (ver app/verificar/[projectId]/[itemId]).
   const isPublicRoute =
     request.nextUrl.pathname.startsWith('/verificar') ||
+    request.nextUrl.pathname.startsWith('/v/') ||
     // Recuperação de senha: a pessoa ainda não está logada
     request.nextUrl.pathname.startsWith('/recuperar-senha') ||
     // Cadastro de novas instituições e textos legais
