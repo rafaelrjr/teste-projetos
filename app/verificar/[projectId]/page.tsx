@@ -1,3 +1,4 @@
+import { ScrollTop } from '@/components/ui/scroll-top';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
 import { vocabLabels, type VocabItem } from '@/lib/vocabulary';
@@ -156,6 +157,7 @@ export default async function VerificarProjetoPage({
 
   return (
     <div className="min-h-screen bg-gray-50 px-4 py-8">
+      <ScrollTop />
       <div className="mx-auto max-w-3xl">
         {/* Cabeçalho institucional */}
         <div className="mb-6 flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4">
