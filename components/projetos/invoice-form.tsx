@@ -1,5 +1,7 @@
 'use client';
 
+import { MaskedInput } from '@/components/ui/masked-input';
+
 import { useActionState, useRef, useState } from 'react';
 import { Plus, X, Trash2 } from 'lucide-react';
 import { createInvoice, type InvoiceFormState, type InvoiceItemInput } from '@/lib/actions/notas-fiscais';
@@ -103,8 +105,9 @@ export function InvoiceForm({
 
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">CNPJ/CPF (opcional)</label>
-          <input aria-label="CNPJ/CPF (opcional)"
+          <MaskedInput aria-label="CNPJ/CPF (opcional)"
             name="supplier_document"
+            mask="cpfcnpj"
             className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
           />
         </div>

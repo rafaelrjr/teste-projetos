@@ -1,5 +1,7 @@
 'use client';
 
+import { MaskedInput } from '@/components/ui/masked-input';
+
 import { useActionState, useState } from 'react';
 import { BRAND_PRESETS, DEFAULT_BRAND, isReadableBrand } from '@/lib/utils/color';
 import { updateOrganizationSettings, type UserFormState } from '@/lib/actions/configuracoes';
@@ -51,11 +53,11 @@ export function OrganizationPanel({ settings, brandColorEnabled = true }: { sett
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">CNPJ</label>
-          <input aria-label="CNPJ" name="cnpj" defaultValue={settings?.cnpj ?? ''} className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+          <MaskedInput aria-label="CNPJ" name="cnpj" mask="cnpj" defaultValue={settings?.cnpj} className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">Telefone</label>
-          <input aria-label="Telefone" name="phone" defaultValue={settings?.phone ?? ''} className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+          <MaskedInput aria-label="Telefone" name="phone" mask="phone" defaultValue={settings?.phone} className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-600">E-mail institucional</label>

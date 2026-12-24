@@ -4,13 +4,19 @@ import { useActionState } from 'react';
 import Link from 'next/link';
 import { signUpInstitution } from '@/lib/actions/cadastro';
 import type { UserFormState } from '@/lib/actions/configuracoes';
+import { MaskedInput } from '@/components/ui/masked-input';
+import type { MaskKind } from '@/lib/utils/masks';
 
-function Field({ label, name, type = 'text', autoComplete, hint, errors }: { label: string; name: string; type?: string; autoComplete?: string; hint?: string; errors?: string[] }) {
+function Field({ label, name, type = 'text', autoComplete, hint, errors, mask }: { label: string; name: string; type?: string; autoComplete?: string; hint?: string; errors?: string[]; mask?: MaskKind }) {
+  const cls = 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none';
   return (
     <div>
       <label htmlFor={name} className="mb-1 block text-sm font-medium text-gray-700">{label}</label>
-      <input id={name} name={name} type={type} required autoComplete={autoComplete}
-        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none" />
+      {mask ? (
+        <MaskedInput id={name} name={name} mask={mask} required autoComplete={autoComplete} className={cls} />
+      ) : (
+        <input id={name} name={name} type={type} required autoComplete={autoComplete} className={cls} />
+      )}
       {hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
       {errors?.[0] && <p className="mt-1 text-xs text-status-danger">{errors[0]}</p>}
     </div>
@@ -22,7 +28,7 @@ export function SignupForm() {
   return (
     <form action={action} className="space-y-4">
       <Field label="Nome da instituição" name="company_name" autoComplete="organization" errors={state.errors?.company_name} />
-      <Field label="CNPJ" name="cnpj" hint="Cada CNPJ tem um único cadastro." errors={state.errors?.cnpj} />
+      <Field label="CNPJ" name="cnpj" mask="cnpj" hint="Cada CNPJ tem um único cadastro." errors={state.errors?.cnpj} />
       <hr className="border-gray-100" />
       <Field label="Seu nome" name="full_name" autoComplete="name" hint="Você será o administrador da instituição." errors={state.errors?.full_name} />
       <Field label="Seu e-mail" name="email" type="email" autoComplete="email" errors={state.errors?.email} />

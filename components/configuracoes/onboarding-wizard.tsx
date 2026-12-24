@@ -17,17 +17,10 @@ type Settings = {
 } | null;
 
 const TOTAL = 5;
+import { maskCnpj, maskPhone } from '@/lib/utils/masks';
+
 const SNOOZE_KEY = 'onboarding-snoozed';
 const input = 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none';
-
-function formatCnpj(v: string): string {
-  const d = v.replace(/\D/g, '').slice(0, 14);
-  return d
-    .replace(/^(\d{2})(\d)/, '$1.$2')
-    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
-    .replace(/\.(\d{3})(\d)/, '.$1/$2')
-    .replace(/(\d{4})(\d)/, '$1-$2');
-}
 
 // Tela sobreposta que guia o administrador na primeira configuração da
 // instituição. Aparece até ser concluída; "Fazer depois" a esconde só nesta sessão.
@@ -221,7 +214,7 @@ export function OnboardingWizard({ show, settings }: { show: boolean; settings: 
             <input
               name="cnpj"
               value={cnpj}
-              onChange={(e) => setCnpj(formatCnpj(e.target.value))}
+              onChange={(e) => setCnpj(maskCnpj(e.target.value))}
               inputMode="numeric"
               className={input}
             />
@@ -230,7 +223,7 @@ export function OnboardingWizard({ show, settings }: { show: boolean; settings: 
 
         <div className={step === 2 ? 'space-y-4' : 'hidden'}>
           <HelpField label="Telefone" optional hint="Para contato nos documentos impressos." example="(11) 3000-0000">
-            <input name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" className={input} />
+            <input name="phone" value={phone} onChange={(e) => setPhone(maskPhone(e.target.value))} inputMode="tel" className={input} />
           </HelpField>
           <HelpField
             label="E-mail institucional"

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Printer, RotateCcw } from 'lucide-react';
+import { uuidToShort } from '@/lib/utils/short-id';
 import { QRCodeImg } from '@/components/ui/qrcode-img';
 import { advancePatrimonyNumber } from '@/lib/actions/projetos';
 import type { BudgetItem } from '@/lib/types/projeto';
@@ -387,7 +388,7 @@ export function LabelGenerator({
         }
       >
         {labels.map((label, i) => {
-          const qrUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/verificar/${projectId}#item-${label.itemId}`;
+          const qrUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/v/${uuidToShort(label.itemId)}`;
           return (
             <div
               key={i}
@@ -421,7 +422,7 @@ export function LabelGenerator({
                   className="shrink-0"
                   title="Abrir página pública de verificação deste item"
                 >
-                  <QRCodeImg data={qrUrl} size={Math.min(90, Math.round(heightMm * 2.6))} />
+                  <QRCodeImg data={qrUrl} size={Math.min(120, Math.round(heightMm * 3.4))} />
                 </a>
               )}
             </div>
