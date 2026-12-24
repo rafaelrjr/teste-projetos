@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { formatDocument, formatPhone } from '@/lib/utils/masks';
 import { getProjectById } from '@/lib/actions/projetos';
 import { getOrganizationSettings } from '@/lib/actions/configuracoes';
 import { getVocabulary } from '@/lib/actions/vocabulario';
@@ -136,7 +137,7 @@ export default async function PrestacaoPage({
         ['Processo nº', project.process_number],
         ['Emenda nº', project.parliamentary_amendment_number],
         ['Entidade', orgName],
-        ['CNPJ', org?.cnpj],
+        ['CNPJ', formatDocument(org?.cnpj)],
         ['Endereço', org?.address],
         ['Período de execução', period],
         ['Objeto', project.object],
@@ -228,7 +229,7 @@ export default async function PrestacaoPage({
               {logoUrl && /* eslint-disable-next-line @next/next/no-img-element */ <img src={logoUrl} alt="" className="h-12 w-auto" />}
               <div>
                 <p className="font-bold text-gray-900">{orgName}</p>
-                {org?.cnpj && <p className="text-xs">CNPJ: {org.cnpj}</p>}
+                {org?.cnpj && <p className="text-xs">CNPJ: {formatDocument(org.cnpj)}</p>}
               </div>
             </div>
           );
@@ -278,7 +279,7 @@ export default async function PrestacaoPage({
                   <div key={inv.id} className="mb-3 break-inside-avoid rounded border border-gray-200 p-2 text-sm">
                     <p className="font-medium text-gray-900">
                       {n + 1}. NF {inv.invoice_number ?? 's/nº'} — {date(inv.issue_date)} — {inv.supplier_name}
-                      {inv.supplier_document ? ` (${inv.supplier_document})` : ''}
+                      {inv.supplier_document ? ` (${formatDocument(inv.supplier_document)})` : ''}
                     </p>
                     {(inv.invoice_items ?? []).length > 0 && (
                       <table className="mt-1 w-full text-xs">
@@ -346,7 +347,7 @@ export default async function PrestacaoPage({
                         <tr key={inv.id} className="break-inside-avoid border-b border-gray-100 align-top">
                           <td className="py-1 pr-1">{n + 1}</td>
                           <td className="pr-2">{date(inv.payment_date)}</td>
-                          <td className="pr-2">{inv.supplier_name}{inv.supplier_document ? <span className="block text-gray-500">{inv.supplier_document}</span> : null}</td>
+                          <td className="pr-2">{inv.supplier_name}{inv.supplier_document ? <span className="block text-gray-500">{formatDocument(inv.supplier_document)}</span> : null}</td>
                           <td className="pr-2">NF {inv.invoice_number ?? 's/nº'}<span className="block text-gray-500">{date(inv.issue_date)}</span></td>
                           <td className="pr-2">{(inv.invoice_items ?? []).map((it) => itemName.get(it.budget_item_id)?.item_name).filter(Boolean).join('; ') || '—'}</td>
                           <td className="text-right">{money(Number(inv.value))}</td>
@@ -375,7 +376,7 @@ export default async function PrestacaoPage({
                   ai={false}
                   lines={8}
                   placeholder="Texto da declaração"
-                  defaultText={`A ${orgName}${org?.cnpj ? `, inscrita no CNPJ ${org.cnpj},` : ''} declara, sob as penas da lei, que os recursos recebidos por meio do instrumento${instrument ? ` ${instrument}` : ''}${project.process_number ? ` (Processo nº ${project.process_number})` : ''}, destinados ao projeto "${project.title}", no valor de ${money(approved)}, foram aplicados exclusivamente no cumprimento do objeto pactuado, conforme o plano de trabalho aprovado, e que os documentos originais das receitas e despesas permanecem arquivados na sede da entidade, à disposição dos órgãos de controle pelo prazo previsto no instrumento e na legislação aplicável.`}
+                  defaultText={`A ${orgName}${org?.cnpj ? `, inscrita no CNPJ ${formatDocument(org.cnpj)},` : ''} declara, sob as penas da lei, que os recursos recebidos por meio do instrumento${instrument ? ` ${instrument}` : ''}${project.process_number ? ` (Processo nº ${project.process_number})` : ''}, destinados ao projeto "${project.title}", no valor de ${money(approved)}, foram aplicados exclusivamente no cumprimento do objeto pactuado, conforme o plano de trabalho aprovado, e que os documentos originais das receitas e despesas permanecem arquivados na sede da entidade, à disposição dos órgãos de controle pelo prazo previsto no instrumento e na legislação aplicável.`}
                 />
                 <Signature org={orgName} />
               </Doc>

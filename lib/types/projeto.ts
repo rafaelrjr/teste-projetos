@@ -44,6 +44,7 @@ export type Project = {
   notes: string | null;
   custom_values?: Record<string, string> | null;
   introduction?: string | null;
+  cover_fields?: string[] | null;
   justification?: string | null;
   general_objective?: string | null;
   specific_objectives?: string | null;

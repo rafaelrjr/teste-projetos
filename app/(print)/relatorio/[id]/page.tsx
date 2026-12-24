@@ -1,4 +1,5 @@
 import { getProjectById } from '@/lib/actions/projetos';
+import { formatDocument, formatPhone } from '@/lib/utils/masks';
 import { getProjectChecklist } from '@/lib/actions/pendencias';
 import { getOrganizationSettings } from '@/lib/actions/configuracoes';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
@@ -178,7 +179,7 @@ export default async function RelatorioPage({
             )}
             <div>
               <p className="text-sm font-bold text-gray-900">{orgSettings?.company_name ?? 'Instituição'}</p>
-              {orgSettings?.cnpj && <p className="text-xs text-gray-400">CNPJ: {orgSettings.cnpj}</p>}
+              {orgSettings?.cnpj && <p className="text-xs text-gray-400">CNPJ: {formatDocument(orgSettings.cnpj)}</p>}
               {orgSettings?.address && <p className="text-xs text-gray-400">{orgSettings.address}</p>}
             </div>
           </div>

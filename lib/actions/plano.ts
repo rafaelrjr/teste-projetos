@@ -259,3 +259,18 @@ REGRAS:
     return { error: friendlyAiError(err) };
   }
 }
+
+// ---------------------------------------------------------------- capa do projeto impresso
+export async function saveCoverFields(projectId: string, keys: string[]): Promise<{ error?: string }> {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+  if (!z.string().uuid().safeParse(projectId).success) return { error: 'Projeto não identificado.' };
+  const { COVER_OPTIONS } = await import('@/lib/utils/capa');
+  const valid = new Set<string>(COVER_OPTIONS.map((o) => o.key));
+  const clean = keys.filter((k) => valid.has(k));
+  const supabase = await createClient();
+  const { error } = await supabase.from('projects').update({ cover_fields: clean }).eq('id', projectId);
+  if (error) return { error: friendlyError(error) };
+  revalidatePath(`/projetos/${projectId}`);
+  revalidatePath(`/proposta/${projectId}`);
+  return {};
+}

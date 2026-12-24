@@ -27,6 +27,8 @@ import { AIAnalysisPanel } from '@/components/projetos/ai-analysis-panel';
 import { RequirementForm } from '@/components/projetos/requirement-form';
 import { DeleteProjectButton } from '@/components/projetos/delete-project-button';
 import { RequirementList } from '@/components/projetos/requirement-list';
+import { CoverPicker } from '@/components/projetos/cover-picker';
+import { resolveCover } from '@/lib/utils/capa';
 import { PlanForm } from '@/components/projetos/plan-form';
 import { GoalsSection } from '@/components/projetos/goals-section';
 import { DisbursementSection } from '@/components/projetos/disbursement-section';
@@ -273,6 +275,9 @@ export default async function ProjetoDetalhePage({
               <Printer size={15} /> Imprimir projeto
             </a>
           </div>
+          <Section title="Capa do projeto impresso" description="Marque o que deve aparecer na capa. A escolha vale só para este projeto.">
+            <CoverPicker projectId={project.id} selected={resolveCover((project as unknown as { cover_fields?: unknown }).cover_fields)} readOnly={!canEdit} />
+          </Section>
           <Section title="Metas e andamento" description="Cada meta tem indicador, quantidade e prazo. Atualize o andamento durante a execução: ele alimenta o relatório e a prestação de contas.">
             {goals.length > 0 && (
               <p className="mb-3 text-sm text-gray-600">

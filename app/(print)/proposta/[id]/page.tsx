@@ -1,10 +1,12 @@
 import { notFound } from 'next/navigation';
+import { formatDocument, formatPhone } from '@/lib/utils/masks';
 import { getProjectById } from '@/lib/actions/projetos';
 import { getOrganizationSettings } from '@/lib/actions/configuracoes';
 import { getVocabulary } from '@/lib/actions/vocabulario';
 import { vocabLabels } from '@/lib/vocabulary';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
 import { MONTHS } from '@/lib/utils/metas';
+import { resolveCover } from '@/lib/utils/capa';
 import { PrintBar } from '@/components/projetos/print-bar';
 import type { BudgetItem, ProjectDisbursement, ProjectGoal } from '@/lib/types/projeto';
 
@@ -47,6 +49,22 @@ export default async function PropostaPage({ params }: { params: Promise<{ id: s
   const disb = ((project.project_disbursements ?? []) as ProjectDisbursement[]).slice().sort((a, b) => a.year * 12 + a.month - (b.year * 12 + b.month));
   const items = (project.budget_items ?? []) as BudgetItem[];
   const funding = (project.funding_sources as { name: string } | null)?.name;
+  const cover = new Set(resolveCover((project as unknown as { cover_fields?: unknown }).cover_fields));
+  const termLabels = vocabLabels(vocab, 'term_type');
+  const coverLine = [
+    cover.has('funding') ? funding : null,
+    cover.has('instrument') && project.term_type ? termLabels[project.term_type] ?? project.term_type : null,
+    cover.has('granting') ? project.granting_partner : null,
+    cover.has('parliamentarian') && project.parliamentarian_name ? `Parlamentar: ${project.parliamentarian_name}` : null,
+    cover.has('amendment') && project.parliamentary_amendment_number ? `Emenda nº ${project.parliamentary_amendment_number}` : null,
+    cover.has('edital') && project.edital_number ? `Edital nº ${project.edital_number}` : null,
+    cover.has('term') && project.term_number ? `Termo nº ${project.term_number}` : null,
+    cover.has('process') && project.process_number ? `Processo nº ${project.process_number}` : null,
+    cover.has('tr') && project.tr_number ? `TR nº ${project.tr_number}` : null,
+    cover.has('signature') && project.signature_date ? `Assinado em ${date(project.signature_date)}` : null,
+  ].filter(Boolean) as string[];
+  const showPeriod = cover.has('period') && !!(project.start_date || project.end_date);
+  const showContact = cover.has('contact') && !!(org?.address || org?.phone || org?.email);
 
   const byCategory = new Map<string, BudgetItem[]>();
   for (const it of items) {
@@ -80,7 +98,7 @@ export default async function PropostaPage({ params }: { params: Promise<{ id: s
                 )}
                 <div>
                   <p className="text-lg font-bold">{org?.company_name ?? 'Instituição'}</p>
-                  {org?.cnpj && <p className="text-sm opacity-80">CNPJ {org.cnpj}</p>}
+                  {org?.cnpj && <p className="text-sm opacity-80">CNPJ {formatDocument(org.cnpj)}</p>}
                 </div>
               </div>
 
@@ -88,23 +106,25 @@ export default async function PropostaPage({ params }: { params: Promise<{ id: s
                 <p className="mb-3 text-sm opacity-80">Projeto para apresentação</p>
                 <h1 className="text-4xl font-bold leading-tight">{project.title}</h1>
                 <div className="mt-5 h-1 w-16" style={{ backgroundColor: onBrand, opacity: 0.7 }} />
-                <p className="mt-5 text-base opacity-90">
-                  {[funding, project.granting_partner, project.parliamentary_amendment_number ? `Emenda nº ${project.parliamentary_amendment_number}` : null].filter(Boolean).join(' · ')}
-                </p>
+                {coverLine.length > 0 && <p className="mt-5 text-base opacity-90">{coverLine.join(' · ')}</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-6 border-t pt-5 text-sm" style={{ borderTopColor: `${onBrand}55` }}>
-                <div>
-                  <p className="opacity-70">Valor do projeto</p>
-                  <p className="text-xl font-semibold">{money(approved)}</p>
-                </div>
-                <div>
-                  <p className="opacity-70">{project.start_date || project.end_date ? 'Vigência' : 'Ano'}</p>
-                  <p className="text-xl font-semibold">{project.start_date || project.end_date ? `${date(project.start_date) || '?'} a ${date(project.end_date) || '?'}` : project.year}</p>
-                </div>
-                {(org?.address || org?.phone || org?.email) && (
+                {cover.has('value') && (
+                  <div>
+                    <p className="opacity-70">Valor do projeto</p>
+                    <p className="text-xl font-semibold">{money(approved)}</p>
+                  </div>
+                )}
+                {showPeriod && (
+                  <div>
+                    <p className="opacity-70">Vigência</p>
+                    <p className="text-xl font-semibold">{date(project.start_date) || '?'} a {date(project.end_date) || '?'}</p>
+                  </div>
+                )}
+                {showContact && (
                   <div className="col-span-2 opacity-80">
-                    {[org?.address, org?.phone, org?.email].filter(Boolean).join(' · ')}
+                    {[org?.address, formatPhone(org?.phone), org?.email].filter(Boolean).join(' · ')}
                   </div>
                 )}
               </div>
@@ -202,8 +222,8 @@ export default async function PropostaPage({ params }: { params: Promise<{ id: s
 
             <footer className="mt-10 border-t border-gray-200 pt-3 text-xs text-gray-500">
               {org?.company_name ?? 'Instituição'}
-              {org?.cnpj ? ` · CNPJ ${org.cnpj}` : ''}
-              {org?.phone ? ` · ${org.phone}` : ''}
+              {org?.cnpj ? ` · CNPJ ${formatDocument(org.cnpj)}` : ''}
+              {org?.phone ? ` · ${formatPhone(org.phone)}` : ''}
               {org?.email ? ` · ${org.email}` : ''}
             </footer>
           </td></tr></tbody>

@@ -1,4 +1,5 @@
 import { getProjectById } from '@/lib/actions/projetos';
+import { formatDocument, formatPhone } from '@/lib/utils/masks';
 import { getOrganizationSettings } from '@/lib/actions/configuracoes';
 import { getVocabulary } from '@/lib/actions/vocabulario';
 import { vocabLabels } from '@/lib/vocabulary';
@@ -92,11 +93,11 @@ export default async function DeclaracaoRecebimentoPage({
           <div className="space-y-0.5 px-3 py-2 text-xs font-semibold">
             <p>
               {orgSettings?.company_name ?? 'Instituição'}
-              {orgSettings?.cnpj ? `  CNPJ: ${orgSettings.cnpj}` : ''}
+              {orgSettings?.cnpj ? `  CNPJ: ${formatDocument(orgSettings.cnpj)}` : ''}
             </p>
             {orgSettings?.address && <p>{orgSettings.address}</p>}
             {orgSettings?.email && <p>E-mail: {orgSettings.email}</p>}
-            {orgSettings?.phone && <p>Telefone: {orgSettings.phone}</p>}
+            {orgSettings?.phone && <p>Telefone: {formatPhone(orgSettings.phone)}</p>}
           </div>
         </div>
 
