@@ -8,6 +8,7 @@ import type { Project } from '@/lib/types/projeto';
 type FieldDef = { name: string; label: string; hint: string; rows?: number };
 
 const FIELDS: FieldDef[] = [
+  { name: 'introduction', label: 'Introdução', hint: 'Apresentação da instituição e do projeto em 1 ou 2 parágrafos. Abre a versão impressa para captação de recursos.', rows: 5 },
   { name: 'object', label: 'Objeto', hint: 'O que será feito, de forma específica, e a finalidade. É o primeiro campo de todos os portais.', rows: 4 },
   { name: 'justification', label: 'Justificativa / realidade a modificar', hint: 'O problema ou a necessidade, o território e quem é afetado. Mostre por que o projeto resolve.', rows: 6 },
   { name: 'general_objective', label: 'Objetivo geral', hint: 'Uma frase com o propósito central, começando com um verbo no infinitivo.', rows: 2 },

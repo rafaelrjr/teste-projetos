@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useTransition } from 'react';
+import { useActionState, useEffect, useState, useTransition } from 'react';
+import { CurrencyInput } from '@/components/ui/currency-input';
 import { Trash2 } from 'lucide-react';
 import { saveDisbursement, setDisbursementReceived, deleteDisbursement, type PlanFormState } from '@/lib/actions/plano';
 import { MONTHS } from '@/lib/utils/metas';
@@ -12,6 +13,14 @@ const money = (v: number) => Number(v).toLocaleString('pt-BR', { style: 'currenc
 export function DisbursementSection({ projectId, items, readOnly }: { projectId: string; items: ProjectDisbursement[]; readOnly: boolean }) {
   const [state, action, pending] = useActionState<PlanFormState, FormData>(saveDisbursement, {});
   const [busy, start] = useTransition();
+  const [grantor, setGrantor] = useState('');
+  const [counterpart, setCounterpart] = useState('');
+  useEffect(() => {
+    if (state.message) {
+      setGrantor('');
+      setCounterpart('');
+    }
+  }, [state]);
   const sorted = items.slice().sort((a, b) => a.year * 12 + a.month - (b.year * 12 + b.month));
   const total = sorted.reduce((s, d) => s + Number(d.value_grantor), 0);
   const year = new Date().getFullYear();
@@ -70,11 +79,11 @@ export function DisbursementSection({ projectId, items, readOnly }: { projectId:
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-gray-600">Repasse (R$)</label>
-            <input name="value_grantor" inputMode="decimal" placeholder="0,00" required className={inputCls} />
+            <CurrencyInput name="value_grantor" value={grantor} onChange={setGrantor} required className={inputCls} />
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-gray-600">Contrapartida (R$)</label>
-            <input name="value_counterpart" inputMode="decimal" placeholder="0,00" className={inputCls} />
+            <CurrencyInput name="value_counterpart" value={counterpart} onChange={setCounterpart} className={inputCls} />
           </div>
           <button type="submit" disabled={pending} className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
             {pending ? 'Salvando...' : 'Adicionar parcela'}

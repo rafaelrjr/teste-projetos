@@ -25,6 +25,7 @@ export type PlanFormState = { error?: string; message?: string; errors?: Record<
 
 // ---------------------------------------------------------------- plano (textos)
 const PLAN_FIELDS = [
+  'introduction',
   'justification',
   'general_objective',
   'specific_objectives',
@@ -176,6 +177,7 @@ export async function deleteDisbursement(id: string, projectId: string): Promise
 
 // ---------------------------------------------------------------- IA para os textos do plano
 const FIELD_GUIDE: Record<string, string> = {
+  introduction: 'Introdução do projeto: apresentação curta da instituição e do projeto, em 1 ou 2 parágrafos, para abrir o documento de apresentação a financiadores.',
   object: 'Objeto do projeto: o que será feito, de forma específica e delimitada, com a finalidade.',
   justification: 'Justificativa / realidade a modificar: o problema ou a necessidade, o público afetado, o território e por que o projeto resolve.',
   general_objective: 'Objetivo geral: uma frase com o propósito central do projeto, começando com um verbo no infinitivo.',
@@ -198,7 +200,7 @@ export async function suggestPlanText(input: { projectId: string; field: string;
   const { data: p, error } = await supabase
     .from('projects')
     .select(
-      'title, object, justification, general_objective, specific_objectives, target_audience, beneficiaries_planned, execution_location, expected_results, granting_partner, start_date, end_date, approved_value, counterpart_value, funding_sources(name), budget_items(item_name, quantity_planned, unit), project_goals(number, description, physical_indicator, quantity_planned, unit)'
+      'title, object, introduction, justification, general_objective, specific_objectives, target_audience, beneficiaries_planned, execution_location, expected_results, granting_partner, start_date, end_date, approved_value, counterpart_value, funding_sources(name), budget_items(item_name, quantity_planned, unit), project_goals(number, description, physical_indicator, quantity_planned, unit)'
     )
     .eq('id', input.projectId)
     .single();

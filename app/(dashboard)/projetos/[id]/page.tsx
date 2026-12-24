@@ -37,7 +37,7 @@ import { summarizeFinance, percentOf } from '@/lib/utils/financeiro';
 import { PublicVerificationCard } from '@/components/projetos/public-verification-card';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import Link from 'next/link';
-import { FileText, Tag, Pencil } from 'lucide-react';
+import { FileText, Tag, Pencil, Printer } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import type {
   BudgetItem,
@@ -220,6 +220,31 @@ export default async function ProjetoDetalhePage({
       label: 'Orçamento',
       count: budgetItems.length,
       content: (
+        <>
+        <section className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+          <div className="-ml-px -mt-px grid grid-cols-2 md:grid-cols-4">
+            {[
+              ['Aprovado', formatCurrency(project.approved_value), false],
+              ['Orçado nos itens', formatCurrency(totalPlanned), false],
+              [totalPlanned > project.approved_value ? 'Passou do aprovado' : 'Falta orçar', formatCurrency(Math.abs(project.approved_value - totalPlanned)), totalPlanned > project.approved_value],
+              ['Executado (lançado nas notas)', formatCurrency(totalExecuted), false],
+            ].map(([label, value, warn]) => (
+              <div key={String(label)} className="border-l border-t border-gray-200 p-4">
+                <p className="text-xs text-gray-500">{label}</p>
+                <p className={`mt-1 text-lg font-semibold tabular-nums ${warn ? 'text-amber-700' : 'text-gray-900'}`}>{value}</p>
+              </div>
+            ))}
+          </div>
+          <div className="border-t border-gray-200 px-4 py-3">
+            <div className="flex items-center justify-between text-xs text-gray-500">
+              <span>Orçado em relação ao aprovado</span>
+              <span className="tabular-nums">{percentOf(totalPlanned, project.approved_value)}%</span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100">
+              <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, percentOf(totalPlanned, project.approved_value))}%` }} />
+            </div>
+          </div>
+        </section>
         <Section
           title="Itens do orçamento"
           description="O que estava previsto e quanto já foi executado. A execução vem das notas fiscais."
@@ -233,6 +258,7 @@ export default async function ProjetoDetalhePage({
             readOnly={!canEdit}
           />
         </Section>
+        </>
       ),
     },
     {
@@ -241,6 +267,12 @@ export default async function ProjetoDetalhePage({
       count: goals.length,
       content: (
         <>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3">
+            <p className="text-sm text-gray-600">Gere o projeto completo, com tudo o que está cadastrado aqui, para imprimir ou salvar em PDF e apresentar a financiadores.</p>
+            <a href={`/proposta/${project.id}`} target="_blank" rel="noopener noreferrer" className="flex shrink-0 items-center gap-1.5 rounded-md bg-brand px-3 py-2 text-sm font-medium text-white hover:bg-brand-dark">
+              <Printer size={15} /> Imprimir projeto
+            </a>
+          </div>
           <Section title="Metas e andamento" description="Cada meta tem indicador, quantidade e prazo. Atualize o andamento durante a execução: ele alimenta o relatório e a prestação de contas.">
             {goals.length > 0 && (
               <p className="mb-3 text-sm text-gray-600">

@@ -43,6 +43,7 @@ export type Project = {
   year: number;
   notes: string | null;
   custom_values?: Record<string, string> | null;
+  introduction?: string | null;
   justification?: string | null;
   general_objective?: string | null;
   specific_objectives?: string | null;

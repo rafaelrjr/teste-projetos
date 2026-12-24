@@ -13,7 +13,7 @@ const SEVERITY_CONFIG = {
 
 export function PendencyList({
   pendencies,
-  emptyMessage = 'Nenhuma pendência encontrada. Tudo em dia! 🎉',
+  emptyMessage = 'Nenhuma pendência encontrada. Tudo em dia!',
   showProjectCode = false,
   dismissible = false,
   readOnly = false,
