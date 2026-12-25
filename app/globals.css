@@ -35,3 +35,51 @@
 html {
   -webkit-text-size-adjust: 100%;
 }
+
+/* ===== Toque no celular: resposta imediata e áreas confortáveis ===== */
+
+/* Tira o atraso de ~300 ms e o zoom por toque duplo em botões, links e campos:
+   o toque responde na hora. (O zoom com dois dedos continua funcionando.) */
+a,
+button,
+input,
+select,
+textarea,
+summary,
+label,
+[role='tab'],
+[role='button'] {
+  touch-action: manipulation;
+}
+
+/* Nada de rolagem lateral na página inteira; tabelas largas rolam dentro da própria caixa. */
+html,
+body {
+  overflow-x: clip;
+}
+
+@media (max-width: 767px) {
+  /* Campos e botões principais com pelo menos 44 px de altura (padrão de toque do iOS/Android). */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select {
+    min-height: 44px;
+  }
+  button[type='submit'],
+  button[class*='bg-brand'] {
+    min-height: 44px;
+  }
+  /* Mesmo "arrastar para dentro" no iOS: evita que a página inteira balance ao rolar janelas. */
+  [role='dialog'] {
+    overscroll-behavior: contain;
+  }
+}
+
+/* Respeita quem pede menos movimento no aparelho. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

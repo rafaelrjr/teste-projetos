@@ -5,6 +5,8 @@ import { getTenantBranding, PRODUCT_NAME } from '@/lib/tenant';
 import { brandCssVars } from '@/lib/utils/color';
 import { getEntitlements } from '@/lib/billing/entitlements';
 import { hasFeature } from '@/lib/billing/features';
+import { appIconUrl } from '@/lib/utils/pwa';
+import { ServiceWorkerRegister } from '@/components/pwa/sw-register';
 import './globals.css';
 
 // Todo o sistema exige login (nada aqui é público), então não faz sentido o
@@ -23,6 +25,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  // Cor da barra do navegador / do app instalado (mesmo tom do menu lateral).
+  themeColor: '#1B2436',
 };
 
 // Título e ícone da aba do navegador são gerados dinamicamente a partir do
@@ -39,21 +43,36 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: settings ? `${companyName} · ${PRODUCT_NAME}` : PRODUCT_NAME,
     description: 'Elaboração, acompanhamento, execução e prestação de contas de projetos.',
-    icons: logoUrl ? { icon: logoUrl } : undefined,
+    icons: {
+      ...(logoUrl ? { icon: logoUrl } : {}),
+      // Ícone da tela inicial do iPhone/iPad (gerado com a logo e a cor da instituição).
+      apple: [{ url: appIconUrl(settings?.logo_path ?? null, settings?.brand_color ?? null, 180) }],
+    },
+    // Quando instalado, abre em tela cheia, com o nome da instituição.
+    appleWebApp: { capable: true, title: companyName, statusBarStyle: 'default' },
+    formatDetection: { telephone: false },
   };
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Cor da marca: da organização do usuário logado, ou da identificada pelo endereço (login).
-  const settings = (await getOrganizationSettings().catch(() => null)) ?? (await getTenantBranding());
+  const orgSettings = await getOrganizationSettings().catch(() => null);
+  const settings = orgSettings ?? (await getTenantBranding());
   // Logado sem a funcionalidade no plano: cor padrão. (Na tela de login vale a cor da instituição.)
-  const loggedIn = Boolean(await getOrganizationSettings().catch(() => null));
+  const loggedIn = Boolean(orgSettings);
   const allowColor = !loggedIn || hasFeature(await getEntitlements(), 'brand_color');
   const brandVars = brandCssVars(allowColor ? settings?.brand_color : null) as React.CSSProperties;
 
   return (
     <html lang="pt-BR" style={brandVars}>
-      <body className="min-h-screen bg-[#F1F4F9] text-gray-900 antialiased">{children}</body>
+      <head>
+        {/* Manifesto do app instalável. Com credentials, para trazer o nome e a logo da instituição de quem está logado. */}
+        <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
+      </head>
+      <body className="min-h-dvh bg-[#F1F4F9] text-gray-900 antialiased">
+        {children}
+        <ServiceWorkerRegister />
+      </body>
     </html>
   );
 }

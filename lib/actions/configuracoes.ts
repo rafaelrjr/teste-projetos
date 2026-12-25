@@ -4,6 +4,7 @@ import { checkLimit, requireFeature } from '@/lib/billing/entitlements';
 import { isHexColor, isReadableBrand } from '@/lib/utils/color';
 import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
+import { getCachedOrganizationSettings } from '@/lib/data/request';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireAdminContext } from '@/lib/auth/require-admin';
 import { revalidatePath } from 'next/cache';
@@ -140,10 +141,9 @@ const orgSchema = z.object({
 });
 
 export async function getOrganizationSettings() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from('organization_settings').select('*').limit(1).maybeSingle();
-  if (error) throw new Error(error.message);
-  return data;
+  // Versão com cache por requisição (lib/data/request.ts): o layout, o título da aba e a página
+  // pedem as mesmas configurações e agora o banco é consultado uma vez só.
+  return getCachedOrganizationSettings();
 }
 
 export async function updateOrganizationSettings(

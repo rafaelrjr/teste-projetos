@@ -173,6 +173,8 @@ export function PhotoGallery({
               <img
                 src={photo.url}
                 alt={photo.caption ?? 'Foto de comprovação'}
+                loading="lazy"
+                decoding="async"
                 className="h-32 w-full object-cover"
               />
             </a>

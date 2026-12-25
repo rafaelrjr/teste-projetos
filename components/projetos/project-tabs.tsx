@@ -10,19 +10,33 @@ export type ProjectTab = {
   content: React.ReactNode;
 };
 
-// Abas da página do projeto. Todas as abas ficam montadas (só escondidas), para
-// não perder o que a pessoa já digitou nos formulários ao trocar de aba.
+// Abas da página do projeto. As abas montam na primeira vez que são abertas e depois ficam montadas
+// (só escondidas), para não perder o que a pessoa já digitou nos formulários ao trocar de aba.
 // A aba atual vai na URL (#notas), então dá para recarregar ou compartilhar o link.
 export function ProjectTabs({ tabs }: { tabs: ProjectTab[] }) {
   const [active, setActive] = useState(tabs[0].id);
+  // Abas já abertas: só elas ficam montadas. A primeira abre sozinha; as outras montam quando
+  // a pessoa toca nelas e dali em diante ficam montadas (não perde o que digitou). Antes TODAS
+  // montavam de uma vez, o que deixava o celular pesado e lento.
+  const [opened, setOpened] = useState<Set<string>>(() => new Set([tabs[0].id]));
 
   useEffect(() => {
-    const fromHash = window.location.hash.replace('#', '');
-    if (tabs.some((t) => t.id === fromHash)) setActive(fromHash);
+    const apply = () => {
+      const fromHash = window.location.hash.replace('#', '');
+      if (tabs.some((t) => t.id === fromHash)) {
+        setActive(fromHash);
+        setOpened((prev) => (prev.has(fromHash) ? prev : new Set(prev).add(fromHash)));
+      }
+    };
+    apply();
+    // Muda de aba também quando o endereço muda (ex.: atalhos do botão "+" no celular).
+    window.addEventListener('hashchange', apply);
+    return () => window.removeEventListener('hashchange', apply);
   }, [tabs]);
 
   function select(id: string) {
     setActive(id);
+    setOpened((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
     history.replaceState(null, '', `#${id}`);
   }
 
@@ -58,7 +72,7 @@ export function ProjectTabs({ tabs }: { tabs: ProjectTab[] }) {
 
       {tabs.map((t) => (
         <div key={t.id} role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={t.id !== active} className="space-y-8">
-          {t.content}
+          {opened.has(t.id) ? t.content : null}
         </div>
       ))}
     </div>

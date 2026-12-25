@@ -1,39 +1,67 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, FolderKanban, Settings, MessageSquarePlus } from 'lucide-react';
+import { LayoutDashboard, FolderKanban, MessageSquarePlus, MoreHorizontal, Plus } from 'lucide-react';
+import { LaunchSheet } from '@/components/layout/launch-sheet';
 
-const NAV_ITEMS = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+const LEFT = [
+  { href: '/dashboard', label: 'Início', icon: LayoutDashboard },
   { href: '/projetos', label: 'Projetos', icon: FolderKanban },
+];
+const RIGHT = [
   { href: '/suporte', label: 'Pedidos', icon: MessageSquarePlus },
-  { href: '/configuracoes', label: 'Config.', icon: Settings },
+  { href: '/mais', label: 'Mais', icon: MoreHorizontal },
 ];
 
+// Barra inferior do celular: 2 atalhos, botão "+" no centro (lançar nota, foto, meta...) e 2 atalhos.
+// "Mais" reúne o que não cabe na barra (configurações, senha, instalar o app, sair).
 export function MobileTabBar() {
   const pathname = usePathname();
+  const [launchOpen, setLaunchOpen] = useState(false);
+
+  function isActive(href: string) {
+    if (href === '/mais') return pathname === '/mais' || pathname.startsWith('/configuracoes') || pathname.startsWith('/minha-senha');
+    return pathname === href || pathname.startsWith(href + '/');
+  }
+
+  const item = ({ href, label, icon: Icon }: (typeof LEFT)[number]) => {
+    const active = isActive(href);
+    return (
+      <Link
+        key={href}
+        href={href}
+        aria-current={active ? 'page' : undefined}
+        className={`flex min-h-[52px] min-w-[64px] flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
+          active ? 'text-brand' : 'text-gray-600'
+        }`}
+      >
+        <Icon size={22} />
+        {label}
+      </Link>
+    );
+  };
 
   return (
-    <div
-      className="fixed bottom-0 left-0 right-0 z-10 flex bg-sidebar md:hidden"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-    >
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-        const active = pathname === href || pathname.startsWith(href + '/');
-        return (
-          <Link
-            key={href}
-            href={href}
-            className={`flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 py-2.5 text-xs font-medium ${
-              active ? 'text-white' : 'text-sidebar-muted'
-            }`}
-          >
-            <Icon size={18} />
-            {label}
-          </Link>
-        );
-      })}
-    </div>
+    <>
+      <nav
+        aria-label="Principal"
+        className="fixed bottom-0 left-0 right-0 z-20 flex items-start justify-around border-t border-gray-200 bg-white px-1.5 pt-2 md:hidden"
+        style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}
+      >
+        {LEFT.map(item)}
+        <button
+          type="button"
+          onClick={() => setLaunchOpen(true)}
+          aria-label="Lançar"
+          className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-white shadow-lg shadow-brand/40"
+        >
+          <Plus size={28} strokeWidth={2.4} />
+        </button>
+        {RIGHT.map(item)}
+      </nav>
+      <LaunchSheet open={launchOpen} onClose={() => setLaunchOpen(false)} />
+    </>
   );
 }

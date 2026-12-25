@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { getCurrentUser } from '@/lib/data/request';
 
 // Dono do sistema = e-mails listados em OWNER_EMAILS (variável da Vercel, separados por vírgula).
 // Não é um papel dentro de nenhuma instituição: serve só para o painel /dono.
@@ -11,10 +11,7 @@ function ownerEmails(): string[] {
 }
 
 export async function currentOwnerEmail(): Promise<string | null> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   const email = user?.email?.toLowerCase();
   return email && ownerEmails().includes(email) ? email : null;
 }

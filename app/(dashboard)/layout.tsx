@@ -6,29 +6,30 @@ import { getOrganizationSettings } from '@/lib/actions/configuracoes';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
 import { getEntitlements } from '@/lib/billing/entitlements';
 import { currentOwnerEmail } from '@/lib/auth/owner';
+import { getCurrentProfile, getCurrentUser } from '@/lib/data/request';
 import { BillingBanner } from '@/components/billing/billing-banner';
 import { OnboardingWizard } from '@/components/configuracoes/onboarding-wizard';
+import { PRODUCT_NAME } from '@/lib/product';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  // getOrganizationSettings() exige estar autenticado (RLS já garante isso
-  // aqui, pois já checamos `user` acima) — se falhar por qualquer motivo,
-  // a sidebar cai no nome/ícone padrão em vez de quebrar a página.
-  const orgSettings = await getOrganizationSettings().catch(() => null);
+  // Tudo que o layout precisa é pedido ao mesmo tempo (antes era uma consulta depois da outra,
+  // o que somava a espera de cada uma — principalmente no 4G do celular). Os resultados que
+  // outras partes da página também usam vêm de cache por requisição (lib/data/request.ts).
+  const [orgSettings, profile, entitlements, ownerEmail] = await Promise.all([
+    getOrganizationSettings().catch(() => null),
+    getCurrentProfile(),
+    getEntitlements(),
+    currentOwnerEmail(),
+  ]);
+  const isOwner = Boolean(ownerEmail);
   const logoUrl = getPublicLogoUrl(orgSettings?.logo_path ?? null);
+  const companyName = orgSettings?.company_name ?? PRODUCT_NAME;
 
   // Assistente de configuração inicial: só para administradores, até concluírem.
-  const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
   const showOnboarding = profile?.role === 'admin' && Boolean(orgSettings) && !orgSettings?.onboarding_completed_at;
-
-  const entitlements = await getEntitlements();
-  const isOwner = Boolean(await currentOwnerEmail());
 
   async function signOut() {
     'use server';
@@ -38,21 +39,24 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-dvh">
       <Sidebar onSignOut={signOut} companyName={orgSettings?.company_name} logoUrl={logoUrl} isOwner={isOwner} />
       <MobileTabBar />
-      {/* No celular o menu lateral não existe: faixa no topo com senha e sair */}
-      <div className="fixed inset-x-0 top-0 z-10 flex h-11 items-center justify-between bg-sidebar px-4 text-xs text-white md:hidden">
-        <span className="truncate font-semibold">{orgSettings?.company_name ?? 'Peo Projetos'}</span>
-        <div className="flex shrink-0 items-center gap-4">
-          <a href="/minha-senha" className="text-sidebar-muted">Minha senha</a>
-          <form action={signOut}>
-            <button type="submit" className="text-sidebar-muted">Sair</button>
-          </form>
-        </div>
-      </div>
+      {/* No celular o menu lateral não existe: faixa no topo com a marca da instituição
+          (senha, sair e o resto ficam na aba "Mais"). */}
+      <header className="fixed inset-x-0 top-0 z-10 flex items-center gap-2.5 bg-sidebar px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:hidden">
+        {logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt="" className="h-7 w-7 shrink-0 rounded-md bg-white object-contain p-0.5" />
+        ) : (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand text-[10px] font-bold text-white">
+            {companyName.slice(0, 2).toUpperCase()}
+          </span>
+        )}
+        <span className="truncate text-sm font-semibold text-white">{companyName}</span>
+      </header>
       <OnboardingWizard show={showOnboarding} settings={orgSettings ?? null} />
-      <main className="flex-1 p-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-16 md:p-8 md:pb-8">
+      <main className="min-w-0 flex-1 p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(3.75rem+env(safe-area-inset-top))] md:p-8 md:pb-8">
         <BillingBanner e={entitlements} isAdmin={profile?.role === 'admin'} />
         {children}
       </main>

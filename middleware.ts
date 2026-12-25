@@ -46,7 +46,12 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith('/api/cron/') ||
     // Webhook do Asaas (chamado pelo servidor do Asaas, sem login; a rota confere o token própria)
     request.nextUrl.pathname.startsWith('/api/webhooks/') ||
-    request.nextUrl.pathname === '/api/interesse';
+    request.nextUrl.pathname === '/api/interesse' ||
+    // App instalável: o navegador busca manifesto, ícones, serviço e tela offline sem estar logado
+    request.nextUrl.pathname === '/manifest.webmanifest' ||
+    request.nextUrl.pathname.startsWith('/pwa-icon/') ||
+    request.nextUrl.pathname === '/sw.js' ||
+    request.nextUrl.pathname === '/offline';
 
   if (!user && !isAuthRoute && !isPublicRoute) {
     const url = request.nextUrl.clone();
@@ -65,6 +70,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

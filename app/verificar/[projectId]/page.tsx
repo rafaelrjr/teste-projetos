@@ -340,7 +340,7 @@ export default async function VerificarProjetoPage({
                 >
                   {url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={url} alt={photo.caption ?? 'Foto'} className="h-24 w-full object-cover" />
+                    <img src={url} alt={photo.caption ?? 'Foto'} loading="lazy" decoding="async" className="h-24 w-full object-cover" />
                   ) : (
                     <div className="flex h-24 w-full items-center justify-center bg-gray-100 text-gray-400">
                       <ImageIcon size={20} />

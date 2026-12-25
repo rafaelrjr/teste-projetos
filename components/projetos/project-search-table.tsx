@@ -47,11 +47,39 @@ export function ProjectSearchTable({ projects }: { projects: ProjectRow[] }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar por código, título, valor, status, fonte..."
-          className="w-full rounded-md border border-gray-300 py-2 pl-9 pr-3 text-sm focus:border-brand focus:outline-none"
+          className="min-h-[48px] w-full rounded-xl border border-gray-300 bg-white py-2 pl-9 pr-3 text-base focus:border-brand focus:outline-none md:min-h-0 md:rounded-md md:text-sm"
         />
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
+      {/* Celular: cartões (a tabela fica só no computador) */}
+      <ul className="space-y-3 md:hidden">
+        {filtered.map((p) => (
+          <li key={p.id}>
+            <Link href={`/projetos/${p.id}`} className="block rounded-2xl bg-white p-4 active:bg-gray-50">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[17px] font-bold leading-snug text-gray-900">{p.title}</p>
+                  <p className="mt-0.5 text-[13px] text-gray-600">
+                    {p.code}
+                    {p.funding_sources?.name ? ` · ${p.funding_sources.name}` : ''}
+                  </p>
+                </div>
+                <StatusBadge status={p.project_statuses?.name ?? null} />
+              </div>
+              <p className="mt-3 text-[13px] text-gray-600">
+                Valor aprovado <b className="text-gray-900">{formatCurrency(p.approved_value)}</b>
+              </p>
+            </Link>
+          </li>
+        ))}
+        {filtered.length === 0 && (
+          <li className="rounded-2xl bg-white p-6 text-center text-sm text-gray-500">
+            {projects.length === 0 ? 'Nenhum projeto cadastrado ainda.' : 'Nenhum projeto encontrado para essa busca.'}
+          </li>
+        )}
+      </ul>
+
+      <div className="hidden overflow-x-auto rounded-2xl border border-gray-200 bg-white md:block">
         <table className="w-full text-sm">
           <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase text-gray-500">
             <tr>
