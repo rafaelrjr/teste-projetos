@@ -6,6 +6,7 @@ import { useActionState, useRef, useState } from 'react';
 import { Plus, X, Trash2 } from 'lucide-react';
 import { createInvoice, type InvoiceFormState, type InvoiceItemInput } from '@/lib/actions/notas-fiscais';
 import { CurrencyInput } from '@/components/ui/currency-input';
+import { enqueueOffline } from '@/lib/offline/queue';
 import type { BudgetItem } from '@/lib/types/projeto';
 
 function formatCurrency(value: number) {
@@ -40,7 +41,25 @@ export function InvoiceForm({
         }));
       formData.set('items_json', JSON.stringify(items));
 
-      const result = await createInvoice(prevState, formData);
+      const label = `${formData.get('supplier_name') ?? ''}${formData.get('invoice_number') ? ` · NF ${formData.get('invoice_number')}` : ''}`;
+      const saveOffline = async (): Promise<InvoiceFormState> => {
+        await enqueueOffline('nota', projectId, label, formData);
+        formRef.current?.reset();
+        setItemRows([]);
+        setInvoiceValue('');
+        setOpen(false);
+        return { message: 'Sem sinal: a nota foi salva neste aparelho e será enviada quando a conexão voltar.' };
+      };
+      // Sem sinal: guarda no aparelho (arquivo da nota incluído) e envia depois, sozinho.
+      if (!navigator.onLine) return saveOffline();
+
+      let result: InvoiceFormState;
+      try {
+        result = await createInvoice(prevState, formData);
+      } catch {
+        if (!navigator.onLine) return saveOffline();
+        return { error: 'Falha de conexão ou arquivo grande demais. Tente de novo.' };
+      }
       if (result.message) {
         formRef.current?.reset();
         setItemRows([]);

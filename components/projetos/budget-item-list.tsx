@@ -82,7 +82,7 @@ export function BudgetItemList({
   return (
     <div>
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="table-cards w-full text-sm md:min-w-[640px]">
           <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase text-gray-500">
             <tr>
               <th className="px-4 py-2">Item</th>
@@ -171,14 +171,14 @@ function BudgetItemRow({
   if (editing && !readOnly) {
     return (
       <tr id={`item-${item.id}`} className="scroll-mt-24 bg-brand-50">
-        <td className="px-4 py-2">
+        <td data-primary className="px-4 py-2">
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="w-full rounded border border-gray-300 px-1.5 py-0.5 text-xs"
           />
         </td>
-        <td className="px-4 py-2">
+        <td data-label="Categoria" className="px-4 py-2">
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
@@ -194,7 +194,7 @@ function BudgetItemRow({
             ))}
           </select>
         </td>
-        <td className="px-4 py-2 text-right">
+        <td data-label="Qtd. prevista" className="px-4 py-2 text-right">
           <input
             type="number"
             step="0.01"
@@ -203,16 +203,16 @@ function BudgetItemRow({
             className="w-16 rounded border border-gray-300 px-1 py-0.5 text-right text-xs"
           />
         </td>
-        <td className="px-4 py-2 text-right">
+        <td data-label="Valor unitário previsto" className="px-4 py-2 text-right">
           <CurrencyInput
             value={String(unitValuePlanned)}
             onChange={(v) => setUnitValuePlanned(Number(v) || 0)}
             className="w-24 rounded border border-gray-300 py-0.5 pr-1 text-right text-xs"
           />
         </td>
-        <td className="px-4 py-2 text-right text-gray-400">{item.quantity_executed}</td>
-        <td className="px-4 py-2 text-right text-gray-400">{formatCurrency(item.total_value_executed)}</td>
-        <td className="px-4 py-2">
+        <td data-label="Qtd. executada" className="px-4 py-2 text-right text-gray-400">{item.quantity_executed}</td>
+        <td data-label="Valor executado" className="px-4 py-2 text-right text-gray-400">{formatCurrency(item.total_value_executed)}</td>
+        <td data-actions className="px-4 py-2">
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
@@ -234,10 +234,10 @@ function BudgetItemRow({
 
   return (
     <tr id={`item-${item.id}`} className="scroll-mt-24">
-      <td className="px-4 py-2 text-gray-700">{item.item_name}</td>
-      <td className="px-4 py-2 text-gray-500">{categoryLabels[item.category] ?? item.category}</td>
-      <td className="px-4 py-2 text-right text-gray-700">{item.quantity_planned}</td>
-      <td className="px-4 py-2 text-right text-gray-700">
+      <td data-primary className="px-4 py-2 text-gray-700">{item.item_name}</td>
+      <td data-label="Categoria" className="px-4 py-2 text-gray-500">{categoryLabels[item.category] ?? item.category}</td>
+      <td data-label="Qtd. prevista" className="px-4 py-2 text-right text-gray-700">{item.quantity_planned}</td>
+      <td data-label="Valor previsto" className="px-4 py-2 text-right text-gray-700">
         {formatCurrency(item.quantity_planned * item.unit_value_planned)}
       </td>
       {(() => {
@@ -248,15 +248,15 @@ function BudgetItemRow({
         const cls = over ? 'font-semibold text-status-danger' : 'text-gray-700';
         return (
           <>
-            <td className={`px-4 py-2 text-right ${cls}`} title={over ? 'Passou do previsto' : undefined}>{item.quantity_executed}</td>
-            <td className={`px-4 py-2 text-right ${cls}`} title={over ? 'Passou do previsto' : undefined}>
+            <td data-label="Qtd. executada" className={`px-4 py-2 text-right ${cls}`} title={over ? 'Passou do previsto' : undefined}>{item.quantity_executed}</td>
+            <td data-label="Valor executado" className={`px-4 py-2 text-right ${cls}`} title={over ? 'Passou do previsto' : undefined}>
               {formatCurrency(item.total_value_executed)}
             </td>
           </>
         );
       })()}
       {!readOnly && (
-      <td className="px-4 py-2">
+      <td data-actions className="px-4 py-2">
         <div className="flex items-center justify-end gap-2">
           <button type="button" onClick={onEdit} className="text-gray-400 hover:text-gray-700" title="Editar item (nome, categoria, quantidade/valor previstos)" aria-label="Editar item (nome, categoria, quantidade/valor previstos)">
             <ListChecks size={14} />

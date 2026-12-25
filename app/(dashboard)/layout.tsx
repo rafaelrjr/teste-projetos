@@ -10,6 +10,7 @@ import { getCurrentProfile, getCurrentUser } from '@/lib/data/request';
 import { BillingBanner } from '@/components/billing/billing-banner';
 import { OnboardingWizard } from '@/components/configuracoes/onboarding-wizard';
 import { PRODUCT_NAME } from '@/lib/product';
+import { OfflineSync } from '@/components/pwa/offline-sync';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -55,6 +56,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         )}
         <span className="truncate text-sm font-semibold text-white">{companyName}</span>
       </header>
+      <OfflineSync />
       <OnboardingWizard show={showOnboarding} settings={orgSettings ?? null} />
       <main className="min-w-0 flex-1 overflow-x-clip p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(3.75rem+env(safe-area-inset-top))] md:p-8 md:pb-8">
         <BillingBanner e={entitlements} isAdmin={profile?.role === 'admin'} />

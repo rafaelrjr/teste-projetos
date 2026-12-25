@@ -78,3 +78,70 @@ label,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== Tabelas viram cartões no celular (classe table-cards) =====
+   Cada linha vira um cartão com os rótulos das colunas (data-label) acima de cada valor.
+   data-primary = linha de destaque (ocupa a largura toda); data-actions = botões, à direita. */
+@media (max-width: 767px) {
+  table.table-cards,
+  table.table-cards tbody {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  table.table-cards thead {
+    display: none;
+  }
+  table.table-cards td.hidden {
+    display: none;
+  }
+  table.table-cards tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 14px;
+    padding: 14px 16px;
+    border-bottom: 1px solid #eef1f6;
+    background: #fff;
+  }
+  table.table-cards td {
+    display: block;
+    min-width: 0;
+    padding: 0 !important;
+    text-align: left !important;
+  }
+  table.table-cards td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 1px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #5b6577;
+  }
+  table.table-cards td[data-primary] {
+    grid-column: 1 / -1;
+    font-size: 15px;
+    font-weight: 600;
+    color: #111827;
+  }
+  table.table-cards td[data-wide] {
+    grid-column: 1 / -1;
+  }
+  table.table-cards td[data-actions] {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+  }
+  table.table-cards td input:not([type='checkbox']),
+  table.table-cards td select {
+    width: 100% !important;
+    font-size: 16px !important;
+  }
+  /* Botões só com ícone (têm aria-label) ganham área de toque de 44 px. */
+  button[aria-label]:not([class*='rounded-full']) {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}

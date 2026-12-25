@@ -31,7 +31,7 @@ export function DisbursementSection({ projectId, items, readOnly }: { projectId:
         <p className="rounded-lg border border-dashed border-gray-300 p-4 text-sm text-gray-500">Nenhuma parcela cadastrada. Informe quando cada repasse está previsto.</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-          <table className="w-full text-sm">
+          <table className="table-cards w-full text-sm">
             <thead>
               <tr className="border-b border-gray-200 text-left text-xs text-gray-500">
                 <th className="px-3 py-2">Mês</th><th className="px-3 py-2 text-right">Repasse</th><th className="px-3 py-2 text-right">Contrapartida</th><th className="px-3 py-2">Recebido</th><th />
@@ -40,10 +40,10 @@ export function DisbursementSection({ projectId, items, readOnly }: { projectId:
             <tbody>
               {sorted.map((d) => (
                 <tr key={d.id} className="border-b border-gray-100">
-                  <td className="px-3 py-2 capitalize">{MONTHS[d.month - 1]}/{d.year}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{money(d.value_grantor)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{money(d.value_counterpart)}</td>
-                  <td className="px-3 py-2">
+                  <td data-primary className="px-3 py-2 capitalize">{MONTHS[d.month - 1]}/{d.year}</td>
+                  <td data-label="Repasse" className="px-3 py-2 text-right tabular-nums">{money(d.value_grantor)}</td>
+                  <td data-label="Contrapartida" className="px-3 py-2 text-right tabular-nums">{money(d.value_counterpart)}</td>
+                  <td data-label="Recebido" className="px-3 py-2">
                     <input
                       type="checkbox"
                       checked={d.received}
@@ -52,14 +52,14 @@ export function DisbursementSection({ projectId, items, readOnly }: { projectId:
                       aria-label={`Parcela de ${MONTHS[d.month - 1]}/${d.year} recebida`}
                     />
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td data-actions className="px-3 py-2 text-right">
                     {!readOnly && (
                       <button type="button" disabled={busy} aria-label="Excluir parcela" onClick={() => start(async () => { await deleteDisbursement(d.id, projectId); })} className="rounded p-1 text-gray-500 hover:bg-gray-100"><Trash2 size={14} /></button>
                     )}
                   </td>
                 </tr>
               ))}
-              <tr className="font-semibold"><td className="px-3 py-2">Total dos repasses</td><td className="px-3 py-2 text-right tabular-nums">{money(total)}</td><td colSpan={3} /></tr>
+              <tr className="font-semibold"><td data-label="Total dos repasses" className="px-3 py-2 text-right tabular-nums md:hidden">{money(total)}</td><td className="hidden px-3 py-2 md:table-cell">Total dos repasses</td><td className="hidden px-3 py-2 text-right tabular-nums md:table-cell">{money(total)}</td><td colSpan={3} className="hidden md:table-cell" /></tr>
             </tbody>
           </table>
         </div>

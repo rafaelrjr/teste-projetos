@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, X } from 'lucide-react';
 import { uploadProjectPhoto } from '@/lib/actions/fotos';
+import { enqueueOffline } from '@/lib/offline/queue';
 import type { BudgetItem } from '@/lib/types/projeto';
 
 const CONTEXT_OPTIONS = [
@@ -71,6 +72,7 @@ export function PhotoUploadForm({
     setProgress({ done: 0, total: files.length });
     const failed: string[] = [];
     let sent = 0;
+    let queued = 0;
 
     for (const original of files) {
       const formData = new FormData();
@@ -93,14 +95,28 @@ export function PhotoUploadForm({
       }
       formData.set('file', file);
 
+      // Sem sinal: a foto (já redimensionada e com a data estampada) fica guardada no aparelho
+      // e sobe sozinha quando a conexão voltar.
+      if (!navigator.onLine) {
+        await enqueueOffline('foto', projectId, original.name, formData);
+        queued++;
+        setProgress({ done: sent + queued + failed.length, total: files.length });
+        continue;
+      }
+
       try {
         const result = await uploadProjectPhoto({}, formData);
         if (result.error) failed.push(`${original.name} (${result.error})`);
         else sent++;
       } catch {
-        failed.push(`${original.name} (falha de conexão ou arquivo grande demais)`);
+        if (!navigator.onLine) {
+          await enqueueOffline('foto', projectId, original.name, formData);
+          queued++;
+        } else {
+          failed.push(`${original.name} (falha de conexão ou arquivo grande demais)`);
+        }
       }
-      setProgress({ done: sent + failed.length, total: files.length });
+      setProgress({ done: sent + queued + failed.length, total: files.length });
     }
 
     setProgress(null);
@@ -111,7 +127,7 @@ export function PhotoUploadForm({
       router.refresh();
     } else {
       setError(
-        `${sent} de ${files.length} foto(s) enviada(s). Não foram enviadas: ${failed.join('; ')}. Selecione novamente apenas essas e tente de novo.`
+        `${sent + queued} de ${files.length} foto(s) enviada(s)${queued ? ` (${queued} guardada(s) para enviar quando houver sinal)` : ''}. Não foram enviadas: ${failed.join('; ')}. Selecione novamente apenas essas e tente de novo.`
       );
       router.refresh();
     }

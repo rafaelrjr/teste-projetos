@@ -41,6 +41,7 @@ export function PrestacaoToolbar({
   }
 
   return (
+    <>
     <div className="sticky top-0 z-10 border-b border-gray-200 bg-white print:hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3">
         <Link href={`/projetos/${projectId}`} className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900">
@@ -81,9 +82,11 @@ export function PrestacaoToolbar({
           </div>
         </div>
       )}
-      <p className="border-t border-gray-100 px-6 py-2 text-xs text-gray-500">
-        Os dados vêm do projeto. Os quadros pontilhados são para você escrever direto na tela (ou pedir ajuda à IA); o texto fica guardado neste navegador. No relatório fotográfico, arraste a foto e use o controle para enquadrar a miniatura. A impressão sai sem data/hora e endereço do site; se aparecerem, desmarque "Cabeçalhos e rodapés" nas opções de impressão. Confira com o modelo exigido pelo seu financiador.
-      </p>
     </div>
+    {/* A explicação fica fora da barra fixa: aparece no alto e some ao rolar a página. */}
+    <p className="border-b border-gray-200 bg-white px-6 py-2 text-xs print:hidden text-gray-500">
+      Os dados vêm do projeto. Os quadros pontilhados são para você escrever direto na tela (ou pedir ajuda à IA); o texto fica guardado neste navegador. No relatório fotográfico, arraste a foto e use o controle para enquadrar a miniatura. A impressão sai sem data/hora e endereço do site; se aparecerem, desmarque "Cabeçalhos e rodapés" nas opções de impressão. Confira com o modelo exigido pelo seu financiador.
+    </p>
+    </>
   );
 }
