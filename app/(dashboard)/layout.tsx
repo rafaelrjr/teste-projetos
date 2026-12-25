@@ -56,7 +56,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <span className="truncate text-sm font-semibold text-white">{companyName}</span>
       </header>
       <OnboardingWizard show={showOnboarding} settings={orgSettings ?? null} />
-      <main className="min-w-0 flex-1 p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(3.75rem+env(safe-area-inset-top))] md:p-8 md:pb-8">
+      <main className="min-w-0 flex-1 overflow-x-clip p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(3.75rem+env(safe-area-inset-top))] md:p-8 md:pb-8">
         <BillingBanner e={entitlements} isAdmin={profile?.role === 'admin'} />
         {children}
       </main>

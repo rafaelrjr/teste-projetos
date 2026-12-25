@@ -52,20 +52,15 @@ label,
   touch-action: manipulation;
 }
 
-/* Nada de rolagem lateral na página inteira; tabelas largas rolam dentro da própria caixa. */
-html,
-body {
-  overflow-x: clip;
-}
-
 @media (max-width: 767px) {
   /* Campos e botões principais com pelo menos 44 px de altura (padrão de toque do iOS/Android). */
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
   select {
     min-height: 44px;
   }
+  /* Só botões de ação com texto; interruptores e botões redondos (ex.: liga/desliga) ficam como são. */
   button[type='submit'],
-  button[class*='bg-brand'] {
+  button[class*='bg-brand']:not([class*='rounded-full']) {
     min-height: 44px;
   }
   /* Mesmo "arrastar para dentro" no iOS: evita que a página inteira balance ao rolar janelas. */
