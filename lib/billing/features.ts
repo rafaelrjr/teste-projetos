@@ -9,7 +9,9 @@ export type Feature =
   | 'brand_color'
   | 'custom_fields'
   | 'subdomain'
-  | 'custom_domain';
+  | 'custom_domain'
+  | 'portal_guide'
+  | 'print_project';
 
 export const FEATURE_LABEL: Record<Feature, string> = {
   templates: 'Modelos de prestação de contas',
@@ -22,6 +24,8 @@ export const FEATURE_LABEL: Record<Feature, string> = {
   custom_fields: 'Campos extras do projeto',
   subdomain: 'Subdomínio próprio',
   custom_domain: 'Domínio do próprio cliente',
+  portal_guide: 'Roteiro para os portais',
+  print_project: 'Impressão do projeto',
 };
 
 export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'canceled' | 'courtesy';

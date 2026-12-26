@@ -7,6 +7,9 @@ import { vocabLabels } from '@/lib/vocabulary';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
 import { MONTHS } from '@/lib/utils/metas';
 import { resolveCover } from '@/lib/utils/capa';
+import { getEntitlements } from '@/lib/billing/entitlements';
+import { hasFeature } from '@/lib/billing/features';
+import { UpgradeNotice } from '@/components/billing/upgrade-notice';
 import { PrintBar } from '@/components/projetos/print-bar';
 import type { BudgetItem, ProjectDisbursement, ProjectGoal } from '@/lib/types/projeto';
 
@@ -29,6 +32,7 @@ function Block({ title, text }: { title: string; text: string | null | undefined
 
 export default async function PropostaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (!hasFeature(await getEntitlements(), 'print_project')) return <UpgradeNotice feature="Impressão do projeto" backHref={`/projetos/${id}`} />;
   const project = await getProjectById(id).catch(() => null);
   if (!project) notFound();
 

@@ -39,6 +39,8 @@ import { summarizeFinance, percentOf } from '@/lib/utils/financeiro';
 import { PublicVerificationCard } from '@/components/projetos/public-verification-card';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import Link from 'next/link';
+import { getEntitlements } from '@/lib/billing/entitlements';
+import { hasFeature } from '@/lib/billing/features';
 import { FileText, Tag, Pencil, Printer } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import type {
@@ -76,6 +78,9 @@ export default async function ProjetoDetalhePage({
   if (!project) notFound();
 
   const canEdit = await currentUserIsStaff();
+  const entitlements = await getEntitlements();
+  const canPortalGuide = hasFeature(entitlements, 'portal_guide');
+  const canPrintProject = hasFeature(entitlements, 'print_project');
 
   const budgetItems = (project.budget_items ?? []) as BudgetItem[];
   const documents = (project.project_documents ?? []) as ProjectDocument[];
@@ -269,12 +274,16 @@ export default async function ProjetoDetalhePage({
       count: goals.length,
       content: (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3">
+          {canPrintProject ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3">
             <p className="text-sm text-gray-600">Gere o projeto completo, com tudo o que está cadastrado aqui, para imprimir ou salvar em PDF e apresentar a financiadores.</p>
             <a href={`/proposta/${project.id}`} target="_blank" rel="noopener noreferrer" className="flex shrink-0 items-center gap-1.5 rounded-md bg-brand px-3 py-2 text-sm font-medium text-white hover:bg-brand-dark">
               <Printer size={15} /> Imprimir projeto
             </a>
           </div>
+          ) : (
+            <p className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-3 text-sm text-gray-600">A impressão do projeto completo faz parte do plano Profissional. <Link href="/configuracoes#plano" className="font-medium text-brand underline">Ver planos</Link></p>
+          )}
           <Section title="Capa do projeto impresso" description="Marque o que deve aparecer na capa. A escolha vale só para este projeto.">
             <CoverPicker projectId={project.id} selected={resolveCover((project as unknown as { cover_fields?: unknown }).cover_fields)} readOnly={!canEdit} />
           </Section>
@@ -296,9 +305,13 @@ export default async function ProjetoDetalhePage({
             <PlanForm project={project as unknown as Project} readOnly={!canEdit} />
           </Section>
 
-          <Section title="Roteiro para os portais" description="Os campos de cada sistema, na ordem da tela, com o texto pronto para copiar e colar.">
-            <PortalGuide portals={portalGuides} />
-          </Section>
+          {canPortalGuide ? (
+            <Section title="Roteiro para os portais" description="Os campos de cada sistema, na ordem da tela, com o texto pronto para copiar e colar.">
+              <PortalGuide portals={portalGuides} />
+            </Section>
+          ) : (
+            <p className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-3 text-sm text-gray-600">O roteiro para os portais (texto pronto para copiar e colar) faz parte do plano Profissional. <Link href="/configuracoes#plano" className="font-medium text-brand underline">Ver planos</Link></p>
+          )}
         </>
       ),
     },
