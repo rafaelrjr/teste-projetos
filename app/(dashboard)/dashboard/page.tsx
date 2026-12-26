@@ -11,8 +11,9 @@ function formatCurrency(value: number) {
 }
 
 function formatCompactCurrency(value: number) {
-  if (value >= 1_000_000) return `R$ ${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 1_000) return `R$ ${(value / 1_000).toFixed(0)}K`;
+  // Padrão brasileiro: "R$ 1,25 mi" e "R$ 850 mil".
+  if (value >= 1_000_000) return `R$ ${(value / 1_000_000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mi`;
+  if (value >= 1_000) return `R$ ${Math.round(value / 1_000).toLocaleString('pt-BR')} mil`;
   return formatCurrency(value);
 }
 

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { currentOwnerEmail } from '@/lib/auth/owner';
 import { friendlyError } from '@/lib/utils/errors';
+import { FEATURE_LABEL } from '@/lib/billing/features';
 
 export type OwnerState = { error?: string; message?: string };
 
@@ -89,4 +90,57 @@ export async function updateOrganizationAddress(_prev: OwnerState, formData: For
   await admin.from('owner_actions').insert({ owner_email: owner, organization_id: d.organization_id, action: 'endereco', details: { slug: d.slug, custom_domain: d.custom_domain || null } });
   revalidatePath('/dono');
   return { message: 'Endereço atualizado.' };
+}
+
+// ---------- Planos e preços ----------
+
+const LIMIT_FIELDS = ['users', 'active_projects', 'ai_per_month', 'backup_min_days'] as const;
+
+export async function updatePlanByOwner(_prev: OwnerState, formData: FormData): Promise<OwnerState> {
+  const owner = await currentOwnerEmail();
+  if (!owner) return { error: NOT_OWNER };
+
+  const key = String(formData.get('key') ?? '');
+  const name = String(formData.get('name') ?? '').trim();
+  if (!key || !name) return { error: 'Informe o nome do plano.' };
+
+  const price = Number(String(formData.get('price') ?? '').replace(/\./g, '').replace(',', '.'));
+  if (!Number.isFinite(price) || price < 0 || price > 100000) return { error: 'Preço inválido.' };
+
+  const features: Record<string, boolean> = {};
+  for (const f of Object.keys(FEATURE_LABEL)) features[f] = formData.get(`f_${f}`) === 'on';
+
+  // Campo em branco = sem limite (a chave sai do plano).
+  const limits: Record<string, number> = {};
+  for (const l of LIMIT_FIELDS) {
+    const raw = String(formData.get(`l_${l}`) ?? '').trim();
+    if (raw === '') continue;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0 || n > 1_000_000) return { error: 'Limite inválido.' };
+    limits[l] = Math.round(n);
+  }
+  const gb = String(formData.get('l_storage_gb') ?? '').trim();
+  if (gb !== '') {
+    const n = Number(gb.replace(',', '.'));
+    if (!Number.isFinite(n) || n < 0 || n > 100000) return { error: 'Armazenamento inválido.' };
+    limits.storage_mb = Math.round(n * 1024);
+  }
+
+  const admin = createAdminClient();
+  const patch = {
+    name: name.slice(0, 60),
+    description: String(formData.get('description') ?? '').trim().slice(0, 300) || null,
+    price_cents: Math.round(price * 100),
+    features,
+    limits,
+    is_public: formData.get('is_public') === 'on',
+    active: formData.get('active') === 'on',
+  };
+  const { error } = await admin.from('plans').update(patch).eq('key', key);
+  if (error) return { error: friendlyError(error) };
+
+  await admin.from('owner_actions').insert({ owner_email: owner, organization_id: null, action: 'plano', details: { key, ...patch } });
+  revalidatePath('/dono/planos');
+  revalidatePath('/dono');
+  return { message: 'Plano salvo.' };
 }

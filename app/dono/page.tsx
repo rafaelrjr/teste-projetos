@@ -62,7 +62,7 @@ export default async function DonoPage() {
             <h1 className="text-xl font-bold text-gray-900">Painel do dono</h1>
             <p className="text-xs text-gray-500">{PRODUCT_NAME} — todas as instituições</p>
           </div>
-          <div className="flex gap-4 text-sm"><Link href="/dono/chamados" className="font-medium text-brand-dark underline">Chamados</Link><Link href="/dashboard" className="text-gray-600 underline">Voltar ao sistema</Link></div>
+          <div className="flex gap-4 text-sm"><Link href="/dono/chamados" className="font-medium text-brand-dark underline">Chamados</Link><Link href="/dono/planos" className="font-medium text-brand-dark underline">Planos e preços</Link><Link href="/dashboard" className="text-gray-600 underline">Voltar ao sistema</Link></div>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">

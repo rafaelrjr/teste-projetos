@@ -135,7 +135,7 @@ export function LabelGenerator({
   const heightMm = isCustomSize ? config.customHeight : SIZE_PRESETS[config.presetIndex].heightMm;
 
   function updateQuantity(id: string, quantity: number) {
-    setSources((prev) => prev.map((s) => (s.id === id ? { ...s, quantity: Math.max(0, quantity) } : s)));
+    setSources((prev) => prev.map((s) => (s.id === id ? { ...s, quantity: Math.min(500, Math.max(0, Math.floor(Number(quantity) || 0))) } : s)));
   }
 
   const labels: { text: string; index: number; itemId: string }[] = [];
@@ -365,6 +365,7 @@ export function LabelGenerator({
                 <input
                   type="number"
                   min={0}
+                  max={500}
                   value={source.quantity}
                   onChange={(e) => updateQuantity(source.id, Number(e.target.value))}
                   className="w-20 rounded-md border border-gray-300 px-2 py-1 text-right text-sm"
