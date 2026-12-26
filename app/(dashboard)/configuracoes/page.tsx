@@ -18,7 +18,8 @@ import { asaasConfigured } from '@/lib/billing/asaas';
 // O backup roda em etapas dentro desta página; precisa do tempo máximo da Vercel.
 export const maxDuration = 60;
 
-export default async function ConfiguracoesPage() {
+export default async function ConfiguracoesPage({ searchParams }: { searchParams: Promise<{ ciclo?: string }> }) {
+  const { ciclo } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -47,8 +48,8 @@ export default async function ConfiguracoesPage() {
   ]);
 
   const [ent, usage] = await Promise.all([getEntitlements(), getUsage()]);
-  const { data: plansRaw } = await supabase.from('plans').select('key, name, description, price_cents, features, limits').eq('is_public', true).order('sort_order');
-  const { data: subExtra } = await supabase.from('subscriptions').select('pending_plan_key, asaas_last_invoice_url, asaas_subscription_id').maybeSingle();
+  const { data: plansRaw } = await supabase.from('plans').select('key, name, description, price_cents, price_yearly_cents, features, limits').eq('is_public', true).order('sort_order');
+  const { data: subExtra } = await supabase.from('subscriptions').select('price_cents, pending_cycle, pending_plan_key, asaas_last_invoice_url, asaas_subscription_id').maybeSingle();
   const showAudit = hasFeature(ent, 'audit');
   const showCustomFields = hasFeature(ent, 'custom_fields');
   const showBrandColor = hasFeature(ent, 'brand_color');
@@ -91,7 +92,8 @@ export default async function ConfiguracoesPage() {
           plans={(plansRaw ?? []) as never}
           canPay={asaasConfigured()}
           isAdmin
-          extra={subExtra ? { pending_plan_key: subExtra.pending_plan_key, asaas_last_invoice_url: subExtra.asaas_last_invoice_url, has_asaas: Boolean(subExtra.asaas_subscription_id) } : null}
+          view={ciclo === 'anual' ? 'yearly' : ciclo === 'mensal' ? 'monthly' : undefined}
+          extra={subExtra ? { price_cents: subExtra.price_cents, pending_cycle: subExtra.pending_cycle, pending_plan_key: subExtra.pending_plan_key, asaas_last_invoice_url: subExtra.asaas_last_invoice_url, has_asaas: Boolean(subExtra.asaas_subscription_id) } : null}
         />
       </section>
 

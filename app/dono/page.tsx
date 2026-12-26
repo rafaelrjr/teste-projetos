@@ -34,7 +34,7 @@ export default async function DonoPage() {
   const users = count(profiles);
   const projs = count(projects);
   const setBy = new Map((settings ?? []).map((s) => [s.organization_id as string, s]));
-  type Sub = { organization_id: string; plan_key: string; status: string; billing_cycle: string; trial_ends_at: string | null; current_period_end: string | null; grace_until: string | null };
+  type Sub = { organization_id: string; plan_key: string; status: string; billing_cycle: string; price_cents: number | null; trial_ends_at: string | null; current_period_end: string | null; grace_until: string | null };
   const subBy = new Map<string, Sub>(((subs ?? []) as Sub[]).map((s) => [s.organization_id, s]));
   const planPrice = new Map<string, number>((plans ?? []).map((p) => [p.key as string, Number(p.price_cents)]));
   const nameOf = new Map((settings ?? []).map((s) => [s.organization_id as string, s.company_name as string]));
@@ -50,7 +50,9 @@ export default async function DonoPage() {
     if (s.status === 'past_due') counts.late++;
     if (s.status === 'active') {
       counts.paying++;
-      mrr += planPrice.get(s.plan_key) ?? 0;
+      // Vale o valor contratado; anual entra dividido por 12.
+      const yearly = s.billing_cycle === 'yearly';
+      mrr += s.price_cents ? s.price_cents / (yearly ? 12 : 1) : planPrice.get(s.plan_key) ?? 0;
     }
   }
 
@@ -100,7 +102,7 @@ export default async function DonoPage() {
                     </p>
                     <p>{users.get(o.id) ?? 0} usuários · {projs.get(o.id) ?? 0} projetos
                       {sub?.status === 'trialing' && ` · teste até ${fmt(sub.trial_ends_at)}`}
-                      {sub?.status === 'active' && ` · pago até ${fmt(sub.current_period_end)}`}</p>
+                      {sub?.status === 'active' && ` · ${sub.billing_cycle === 'yearly' ? 'anual' : 'mensal'} · pago até ${fmt(sub.current_period_end)}`}</p>
                   </div>
                 </summary>
                 {sub && (

@@ -1,3 +1,5 @@
+import type { Cycle } from './cycle';
+
 // Regras puras: o que muda na assinatura quando o Asaas avisa de um evento.
 // (Sem acesso a banco, para poder ser testado isoladamente.)
 export type SubState = {
@@ -6,31 +8,46 @@ export type SubState = {
   pending_plan_key: string | null;
   current_period_end: string | null;
   grace_until: string | null;
+  billing_cycle?: Cycle;
+  price_cents?: number | null;
+  pending_cycle?: Cycle | null;
+  pending_price_cents?: number | null;
 };
 
 export const GRACE_DAYS = 7;
 
-function addMonth(d: Date): Date {
+function addMonths(d: Date, months: number): Date {
   const r = new Date(d.getTime());
   const day = r.getUTCDate();
-  r.setUTCMonth(r.getUTCMonth() + 1);
+  r.setUTCMonth(r.getUTCMonth() + months);
   if (r.getUTCDate() < day) r.setUTCDate(0); // 31/jan + 1 mês = 28 ou 29/fev
   return r;
 }
 
-export function patchForEvent(event: string, sub: SubState, now: Date): Record<string, unknown> | null {
+export const isPaidEvent = (event: string) => event === 'PAYMENT_CONFIRMED' || event === 'PAYMENT_RECEIVED';
+
+export function patchForEvent(event: string, sub: SubState, now: Date, paidCents?: number | null): Record<string, unknown> | null {
   if (sub.status === 'courtesy') return null; // cortesia é do dono: pagamento não mexe
 
   switch (event) {
     case 'PAYMENT_CONFIRMED':
     case 'PAYMENT_RECEIVED': {
       const currentEnd = sub.current_period_end ? new Date(sub.current_period_end) : null;
-      const base = sub.status === 'active' && currentEnd && currentEnd > now ? currentEnd : now;
+      // Quem cancelou e voltou não perde o tempo que já tinha pago.
+      const keepsTime = sub.status === 'active' || sub.status === 'canceled';
+      const base = keepsTime && currentEnd && currentEnd > now ? currentEnd : now;
+      // A troca agendada só vale quando chega a cobrança no valor novo (não a antiga, paga depois).
+      const applyPending = !sub.pending_price_cents || !paidCents || paidCents === sub.pending_price_cents;
+      const cycle: Cycle = (applyPending ? sub.pending_cycle : null) ?? sub.billing_cycle ?? 'monthly';
+      const price = (applyPending ? sub.pending_price_cents : null) ?? paidCents ?? sub.price_cents ?? null;
       return {
         status: 'active',
-        plan_key: sub.pending_plan_key ?? sub.plan_key,
-        pending_plan_key: null,
-        current_period_end: addMonth(base).toISOString(),
+        ...(applyPending
+          ? { plan_key: sub.pending_plan_key ?? sub.plan_key, pending_plan_key: null, pending_cycle: null, pending_price_cents: null }
+          : {}),
+        billing_cycle: cycle,
+        price_cents: price,
+        current_period_end: addMonths(base, cycle === 'yearly' ? 12 : 1).toISOString(),
         grace_until: null,
         asaas_last_invoice_url: null,
       };
@@ -46,7 +63,7 @@ export function patchForEvent(event: string, sub: SubState, now: Date): Record<s
     case 'SUBSCRIPTION_DELETED':
     case 'SUBSCRIPTION_INACTIVATED':
       if (sub.status === 'canceled') return null;
-      return { status: 'canceled', pending_plan_key: null };
+      return { status: 'canceled', pending_plan_key: null, pending_cycle: null, pending_price_cents: null };
     default:
       return null;
   }

@@ -107,6 +107,10 @@ export async function updatePlanByOwner(_prev: OwnerState, formData: FormData): 
   const price = Number(String(formData.get('price') ?? '').replace(/\./g, '').replace(',', '.'));
   if (!Number.isFinite(price) || price < 0 || price > 100000) return { error: 'Preço inválido.' };
 
+  const yearlyRaw = String(formData.get('price_yearly') ?? '').trim();
+  const yearly = yearlyRaw ? Number(yearlyRaw.replace(/\./g, '').replace(',', '.')) : 0;
+  if (!Number.isFinite(yearly) || yearly < 0 || yearly > 1_000_000) return { error: 'Preço anual inválido.' };
+
   const features: Record<string, boolean> = {};
   for (const f of Object.keys(FEATURE_LABEL)) features[f] = formData.get(`f_${f}`) === 'on';
 
@@ -131,6 +135,7 @@ export async function updatePlanByOwner(_prev: OwnerState, formData: FormData): 
     name: name.slice(0, 60),
     description: String(formData.get('description') ?? '').trim().slice(0, 300) || null,
     price_cents: Math.round(price * 100),
+    price_yearly_cents: Math.round(yearly * 100),
     features,
     limits,
     is_public: formData.get('is_public') === 'on',

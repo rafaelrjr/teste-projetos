@@ -13,7 +13,7 @@ const money = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currenc
 export default async function PlanosPage() {
   await requireOwnerPage();
   const admin = createAdminClient();
-  const { data } = await admin.from('plans').select('key, name, description, price_cents, features, limits, is_public, active').order('sort_order');
+  const { data } = await admin.from('plans').select('key, name, description, price_cents, price_yearly_cents, features, limits, is_public, active').order('sort_order');
   const plans = (data ?? []) as PlanEdit[];
 
   return (
@@ -24,13 +24,13 @@ export default async function PlanosPage() {
           <Link href="/dono" className="text-sm text-gray-600 underline">Voltar ao painel</Link>
         </div>
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          Mudar o preço vale para <b>novas assinaturas e trocas de plano</b>. Quem já assina continua pagando o valor combinado no Asaas até trocar de plano. Recursos e limites valem para todos na hora.
+          Mudar o preço vale para <b>novas assinaturas e trocas de plano</b>. Quem já assina continua pagando o valor contratado até trocar de plano. Recursos e limites valem para todos na hora.
         </p>
         {plans.map((p) => (
           <details key={p.key} className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
             <summary className="flex cursor-pointer items-center justify-between gap-2 p-4">
               <span className="text-sm font-semibold text-gray-900">{p.name} <span className="font-normal text-gray-500">({p.key})</span></span>
-              <span className="text-sm text-gray-600">{money(p.price_cents)}/mês{!p.active ? ' · inativo' : ''}</span>
+              <span className="text-sm text-gray-600">{money(p.price_cents)}/mês{p.price_yearly_cents ? ` · ${money(p.price_yearly_cents)}/ano` : ''}{!p.active ? ' · inativo' : ''}</span>
             </summary>
             <PlanEditor plan={p} featureLabels={FEATURE_LABEL} />
           </details>

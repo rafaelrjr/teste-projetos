@@ -4,14 +4,14 @@ import { useState, useTransition } from 'react';
 import { cancelSubscriptionAction, startCheckout } from '@/lib/actions/assinatura';
 
 // Botão "Assinar / Trocar para este plano" de cada coluna da comparação.
-export function PlanButton({ planKey, label }: { planKey: string; label: string }) {
+export function PlanButton({ planKey, label, cycle }: { planKey: string; label: string; cycle: 'monthly' | 'yearly' }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
 
   function go() {
     setMsg(null);
     start(async () => {
-      const r = await startCheckout(planKey);
+      const r = await startCheckout(planKey, cycle);
       if (r.url) window.location.href = r.url;
       else if (r.error) setMsg({ text: r.error, error: true });
       else if (r.message) setMsg({ text: r.message });

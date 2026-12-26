@@ -1,5 +1,7 @@
 // Cliente mínimo da API do Asaas (v3). Roda só no servidor.
 // Variáveis: ASAAS_API_KEY (chave), ASAAS_BASE_URL (padrão: sandbox).
+import type { Cycle } from './cycle';
+
 const DEFAULT_BASE = 'https://api-sandbox.asaas.com/v3';
 
 export const asaasConfigured = () => Boolean(process.env.ASAAS_API_KEY);
@@ -45,7 +47,8 @@ export const createSubscription = (d: {
   nextDueDate: string;
   description: string;
   externalReference: string;
-}) => call<AsaasSubscription>('POST', '/subscriptions', { ...d, billingType: 'UNDEFINED', cycle: 'MONTHLY' });
+  cycle: Cycle;
+}) => call<AsaasSubscription>('POST', '/subscriptions', { ...d, billingType: 'UNDEFINED', cycle: d.cycle === 'yearly' ? 'YEARLY' : 'MONTHLY' });
 
 export const updateSubscription = (id: string, d: { value: number; description: string }) =>
   call<AsaasSubscription>('PUT', `/subscriptions/${encodeURIComponent(id)}`, { ...d, updatePendingPayments: true });

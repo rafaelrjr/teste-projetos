@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { perCycle, planPriceCents, toCycle, type Cycle } from '@/lib/billing/cycle';
 import { PlanButton, CancelButton } from '@/components/billing/plan-actions';
 import { FEATURE_LABEL, STATUS_LABEL, type Entitlements, type Feature, type Usage } from '@/lib/billing/features';
 
@@ -6,6 +8,7 @@ type PlanRow = {
   name: string;
   description: string | null;
   price_cents: number;
+  price_yearly_cents: number | null;
   features: Partial<Record<Feature, boolean>>;
   limits: Entitlements['limits'];
 };
@@ -35,7 +38,7 @@ function Meter({ label, used, limit, format }: { label: string; used: number; li
   );
 }
 
-export type BillingExtra = { pending_plan_key: string | null; asaas_last_invoice_url: string | null; has_asaas: boolean };
+export type BillingExtra = { price_cents: number | null; pending_cycle: Cycle | null; pending_plan_key: string | null; asaas_last_invoice_url: string | null; has_asaas: boolean };
 
 export function PlanPanel({
   entitlements: e,
@@ -44,6 +47,7 @@ export function PlanPanel({
   extra,
   canPay = false,
   isAdmin = false,
+  view,
 }: {
   entitlements: Entitlements | null;
   usage: Usage | null;
@@ -51,12 +55,18 @@ export function PlanPanel({
   extra?: BillingExtra | null;
   canPay?: boolean;
   isAdmin?: boolean;
+  view?: Cycle;
 }) {
   if (!e) {
     return <p className="rounded-2xl border border-gray-200 bg-white p-4 text-sm text-gray-500">Informações de plano indisponíveis no momento.</p>;
   }
   const featureKeys = Object.keys(FEATURE_LABEL) as Feature[];
   const storageBytes = u?.storage_bytes ?? null;
+  const currentCycle = toCycle(e.billing_cycle);
+  const hasYearly = plans.some((p) => planPriceCents(p, 'yearly'));
+  const shown: Cycle = hasYearly ? view ?? currentCycle : 'monthly';
+  const paying = e.status === 'active' || e.status === 'past_due';
+  const cycleLabel = (c: Cycle) => (c === 'yearly' ? 'anual' : 'mensal');
 
   return (
     <div className="space-y-4">
@@ -77,6 +87,10 @@ export function PlanPanel({
           )}
         </div>
 
+        {paying && extra?.price_cents ? (
+          <p className="mt-1 text-xs text-gray-600">Valor contratado: {money(extra.price_cents)}{perCycle(currentCycle)} (cobrança {cycleLabel(currentCycle)})</p>
+        ) : null}
+
         {u && (
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <Meter label="Usuários" used={u.users} limit={e.limits.users} />
@@ -93,7 +107,7 @@ export function PlanPanel({
         )}
         {extra?.pending_plan_key && !extra.asaas_last_invoice_url && e.status === 'active' && (
           <p className="mt-4 rounded-md bg-blue-50 p-3 text-xs text-blue-900">
-            Troca agendada: a partir da próxima renovação{e.current_period_end ? ` (${fmtDate(e.current_period_end)})` : ''} seu plano passa a ser o {plans.find((p) => p.key === extra.pending_plan_key)?.name ?? ''}. Até lá você continua com o plano {e.plan_name}.
+            Troca agendada: a partir da próxima renovação{e.current_period_end ? ` (${fmtDate(e.current_period_end)})` : ''} seu plano passa a ser o {plans.find((p) => p.key === extra.pending_plan_key)?.name ?? ''}, com cobrança {cycleLabel(toCycle(extra.pending_cycle ?? currentCycle))}. Até lá nada muda.
           </p>
         )}
         {extra?.pending_plan_key && extra.asaas_last_invoice_url && (
@@ -106,7 +120,7 @@ export function PlanPanel({
           <p className="mt-4 text-xs text-gray-500">
             {canPay ? (
               <>
-                Escolha o plano na tabela abaixo. O pagamento é feito em uma página segura (Pix, boleto ou cartão) e a renovação é mensal.{' '}
+                Escolha o plano na tabela abaixo. O pagamento é feito em uma página segura (Pix, boleto ou cartão) e a renovação é automática, por mês ou por ano.{' '}
                 {e.status === 'active' && extra?.has_asaas && <CancelButton />}
               </>
             ) : (
@@ -116,20 +130,39 @@ export function PlanPanel({
         )}
       </div>
 
+      {hasYearly && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {(['monthly', 'yearly'] as Cycle[]).map((c) => (
+            <Link key={c} href={`/configuracoes?ciclo=${c === 'yearly' ? 'anual' : 'mensal'}#plano`} scroll={false}
+              className={`rounded-full px-3 py-1.5 font-medium ${shown === c ? 'bg-brand text-white' : 'border border-gray-300 bg-white text-gray-700'}`}>
+              {c === 'yearly' ? 'Pagar por ano' : 'Pagar por mês'}
+            </Link>
+          ))}
+        </div>
+      )}
+
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
         <table className="w-full text-xs sm:text-sm">
           <thead>
             <tr className="border-b border-gray-200 text-left">
               <th className="p-2 font-medium text-gray-500 sm:p-3">Comparar planos</th>
-              {plans.map((p) => (
-                <th key={p.key} className={`p-2 sm:p-3 ${p.key === e.plan_key ? 'text-brand-dark' : 'text-gray-900'}`}>
-                  {p.name}
-                  <span className="block text-xs font-normal text-gray-500">{money(p.price_cents)}/mês</span>
-                  {canPay && isAdmin && e.status !== 'courtesy' && !(e.status === 'active' && p.key === e.plan_key) && (
-                    <PlanButton planKey={p.key} label={e.status === 'active' ? 'Trocar para este' : 'Assinar'} />
-                  )}
-                </th>
-              ))}
+              {plans.map((p) => {
+                const cents = planPriceCents(p, shown);
+                const isCurrent = paying && p.key === e.plan_key && shown === currentCycle;
+                const keep = isCurrent && e.status === 'active' && Boolean(extra?.pending_plan_key);
+                return (
+                  <th key={p.key} className={`p-2 sm:p-3 ${p.key === e.plan_key ? 'text-brand-dark' : 'text-gray-900'}`}>
+                    {p.name}
+                    <span className="block text-xs font-normal text-gray-500">{cents ? `${money(cents)}${perCycle(shown)}` : 'Só mensal'}</span>
+                    {shown === 'yearly' && cents && p.price_cents * 12 > cents ? (
+                      <span className="block text-xs font-normal text-green-700">economia de {money(p.price_cents * 12 - cents)}</span>
+                    ) : null}
+                    {canPay && isAdmin && e.status !== 'courtesy' && cents && (!(e.status === 'active' && isCurrent) || keep) && (
+                      <PlanButton planKey={p.key} cycle={shown} label={keep ? 'Manter este' : e.status === 'active' ? 'Trocar para este' : 'Assinar'} />
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>

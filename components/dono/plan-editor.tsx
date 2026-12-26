@@ -8,6 +8,7 @@ export type PlanEdit = {
   name: string;
   description: string | null;
   price_cents: number;
+  price_yearly_cents: number | null;
   features: Record<string, boolean>;
   limits: { users?: number; active_projects?: number; storage_mb?: number; ai_per_month?: number; backup_min_days?: number };
   is_public: boolean;
@@ -25,6 +26,7 @@ export function PlanEditor({ plan, featureLabels }: { plan: PlanEdit; featureLab
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-xs text-gray-600">Nome<input name="name" defaultValue={plan.name} className={input} required /></label>
         <label className="text-xs text-gray-600">Preço por mês (R$)<input name="price" defaultValue={(plan.price_cents / 100).toFixed(2).replace('.', ',')} inputMode="decimal" className={input} required /></label>
+        <label className="text-xs text-gray-600">Preço por ano (R$) — em branco não oferece anual<input name="price_yearly" defaultValue={plan.price_yearly_cents ? (plan.price_yearly_cents / 100).toFixed(2).replace('.', ',') : ''} inputMode="decimal" className={input} /></label>
         <label className="text-xs text-gray-600 sm:col-span-3">Descrição curta<input name="description" defaultValue={plan.description ?? ''} className={input} /></label>
       </div>
 
