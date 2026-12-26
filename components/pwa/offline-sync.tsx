@@ -4,10 +4,30 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CloudOff, RefreshCw, Trash2 } from 'lucide-react';
 import { uploadProjectPhoto } from '@/lib/actions/fotos';
-import { createInvoice } from '@/lib/actions/notas-fiscais';
+import { createInvoice, markInvoiceAsPaid } from '@/lib/actions/notas-fiscais';
+import { uploadBankStatement } from '@/lib/actions/bancario';
+import { updateGoalProgress } from '@/lib/actions/plano';
 import { listQueue, removeQueued, updateQueued, toFormData, QUEUE_EVENT, type QueuedItem } from '@/lib/offline/queue';
 
-const KIND_LABEL = { foto: 'Foto', nota: 'Nota fiscal' } as const;
+const KIND_LABEL = { foto: 'Foto', nota: 'Nota fiscal', comprovante: 'Comprovante', extrato: 'Extrato', meta: 'Andamento da meta' } as const;
+
+async function send(item: QueuedItem) {
+  const fd = toFormData(item);
+  switch (item.kind) {
+    case 'foto': return uploadProjectPhoto({}, fd);
+    case 'nota': return createInvoice({}, fd);
+    case 'comprovante': return markInvoiceAsPaid({}, fd);
+    case 'extrato': return uploadBankStatement({}, fd);
+    case 'meta':
+      return updateGoalProgress({
+        goalId: String(fd.get('goalId')),
+        projectId: String(fd.get('projectId')),
+        quantityAchieved: Number(fd.get('quantityAchieved')),
+        status: String(fd.get('status')),
+        resultNotes: String(fd.get('resultNotes') ?? ''),
+      });
+  }
+}
 
 // Aviso de conexão e envio automático dos lançamentos feitos sem sinal.
 export function OfflineSync() {
@@ -35,8 +55,7 @@ export function OfflineSync() {
       const pending = (await listQueue()).filter((i) => !i.error);
       for (const item of pending) {
         try {
-          const fd = toFormData(item);
-          const result = item.kind === 'foto' ? await uploadProjectPhoto({}, fd) : await createInvoice({}, fd);
+          const result = (await send(item)) as { error?: string; errors?: Record<string, string[]> };
           const err = result.error ?? (result as { errors?: Record<string, string[]> }).errors;
           if (err) {
             const msg = typeof err === 'string' ? err : 'Confira os dados informados (campos obrigatórios).';
@@ -102,7 +121,7 @@ export function OfflineSync() {
         <p className="flex items-start gap-2">
           <CloudOff size={18} className="mt-0.5 shrink-0" />
           <span>
-            <b>Sem conexão.</b> O que você lançar (fotos e notas) fica salvo neste aparelho e é enviado quando o sinal voltar. Mantenha esta página aberta.
+            <b>Sem conexão.</b> O que você lançar (fotos, notas, comprovantes, extratos e metas) fica salvo neste aparelho e é enviado quando o sinal voltar. Mantenha esta página aberta.
           </span>
         </p>
       )}

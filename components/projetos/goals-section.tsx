@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { saveGoal, updateGoalProgress, deleteGoal, type PlanFormState } from '@/lib/actions/plano';
+import { enqueueOffline } from '@/lib/offline/queue';
 import { GOAL_STATUS, GOAL_STATUS_KEYS, goalPercent } from '@/lib/utils/metas';
 import type { ProjectGoal } from '@/lib/types/projeto';
 
@@ -50,8 +51,25 @@ function GoalCard({ goal: g, projectId, readOnly, onEdit }: { goal: ProjectGoal;
   function save() {
     setMsg(null);
     start(async () => {
-      const r = await updateGoalProgress({ goalId: g.id, projectId, quantityAchieved: Number(qty.replace(/\./g, '').replace(',', '.')) || 0, status, resultNotes: notes });
-      setMsg(r.error ?? 'Salvo.');
+      const quantityAchieved = Number(qty.replace(/\./g, '').replace(',', '.')) || 0;
+      const saveOffline = async () => {
+        const fd = new FormData();
+        fd.set('goalId', g.id);
+        fd.set('projectId', projectId);
+        fd.set('quantityAchieved', String(quantityAchieved));
+        fd.set('status', status);
+        fd.set('resultNotes', notes);
+        await enqueueOffline('meta', projectId, `Meta ${g.number}`, fd);
+        setMsg('Sem sinal: salvo neste aparelho e enviado quando a conexão voltar.');
+      };
+      if (!navigator.onLine) return saveOffline();
+      try {
+        const r = await updateGoalProgress({ goalId: g.id, projectId, quantityAchieved, status, resultNotes: notes });
+        setMsg(r.error ?? 'Salvo.');
+      } catch {
+        if (!navigator.onLine) return saveOffline();
+        setMsg('Falha de conexão. Tente de novo.');
+      }
     });
   }
 

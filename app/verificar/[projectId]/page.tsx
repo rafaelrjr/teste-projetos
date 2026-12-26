@@ -214,7 +214,7 @@ export default async function VerificarProjetoPage({
         {/* Itens do orçamento */}
         <Section title="Itens do orçamento">
           <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
-            <table className="w-full min-w-[600px] text-sm">
+            <table className="table-cards w-full min-w-[600px] text-sm">
               <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase text-gray-500">
                 <tr>
                   <th className="px-4 py-2">Item</th>
@@ -228,12 +228,12 @@ export default async function VerificarProjetoPage({
               <tbody className="divide-y divide-gray-100">
                 {(budgetItems ?? []).map((item) => (
                   <tr key={item.id} id={`item-${item.id}`} className="scroll-mt-6">
-                    <td className="px-4 py-2 text-gray-700">{item.item_name}</td>
-                    <td className="px-4 py-2 text-gray-500">{CATEGORY_LABEL[item.category] ?? item.category}</td>
-                    <td className="px-4 py-2 text-right text-gray-700">{item.quantity_planned}</td>
-                    <td className="px-4 py-2 text-right text-gray-700">{formatCurrency(item.quantity_planned * item.unit_value_planned)}</td>
-                    <td className="px-4 py-2 text-right text-gray-700">{item.quantity_executed}</td>
-                    <td className="px-4 py-2 text-right text-gray-700">{formatCurrency(item.total_value_executed)}</td>
+                    <td data-primary className="px-4 py-2 text-gray-700">{item.item_name}</td>
+                    <td data-label="Categoria" className="px-4 py-2 text-gray-500">{CATEGORY_LABEL[item.category] ?? item.category}</td>
+                    <td data-label="Qtd. prevista" className="px-4 py-2 text-right text-gray-700">{item.quantity_planned}</td>
+                    <td data-label="Valor previsto" className="px-4 py-2 text-right text-gray-700">{formatCurrency(item.quantity_planned * item.unit_value_planned)}</td>
+                    <td data-label="Qtd. executada" className="px-4 py-2 text-right text-gray-700">{item.quantity_executed}</td>
+                    <td data-label="Valor executado" className="px-4 py-2 text-right text-gray-700">{formatCurrency(item.total_value_executed)}</td>
                   </tr>
                 ))}
               </tbody>

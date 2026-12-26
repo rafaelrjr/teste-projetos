@@ -2,7 +2,7 @@
 // próprio aparelho (IndexedDB) e enviado quando a internet volta (ver components/pwa/offline-sync.tsx).
 // Sem 'use server': roda só no navegador.
 
-export type QueueKind = 'foto' | 'nota';
+export type QueueKind = 'foto' | 'nota' | 'comprovante' | 'extrato' | 'meta';
 
 export type QueuedItem = {
   id: string;

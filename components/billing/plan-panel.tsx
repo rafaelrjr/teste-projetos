@@ -117,12 +117,12 @@ export function PlanPanel({
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
-        <table className="w-full min-w-[34rem] text-sm">
+        <table className="w-full text-xs sm:text-sm">
           <thead>
             <tr className="border-b border-gray-200 text-left">
-              <th className="p-3 font-medium text-gray-500">Comparar planos</th>
+              <th className="p-2 font-medium text-gray-500 sm:p-3">Comparar planos</th>
               {plans.map((p) => (
-                <th key={p.key} className={`p-3 ${p.key === e.plan_key ? 'text-brand-dark' : 'text-gray-900'}`}>
+                <th key={p.key} className={`p-2 sm:p-3 ${p.key === e.plan_key ? 'text-brand-dark' : 'text-gray-900'}`}>
                   {p.name}
                   <span className="block text-xs font-normal text-gray-500">{money(p.price_cents)}/mês</span>
                   {canPay && isAdmin && e.status !== 'courtesy' && !(e.status === 'active' && p.key === e.plan_key) && (
@@ -135,9 +135,9 @@ export function PlanPanel({
           <tbody>
             {featureKeys.map((f) => (
               <tr key={f} className="border-b border-gray-100">
-                <td className="p-3 text-gray-700">{FEATURE_LABEL[f]}</td>
+                <td className="p-2 text-gray-700 sm:p-3">{FEATURE_LABEL[f]}</td>
                 {plans.map((p) => (
-                  <td key={p.key} className="p-3 text-gray-700">{p.features[f] ? 'Sim' : '—'}</td>
+                  <td key={p.key} className="p-2 text-gray-700 sm:p-3">{p.features[f] ? 'Sim' : '—'}</td>
                 ))}
               </tr>
             ))}
@@ -148,7 +148,7 @@ export function PlanPanel({
               ['Usos de IA por mês', (p: PlanRow) => (p.limits.ai_per_month ? p.limits.ai_per_month : '—')],
             ] as [string, (p: PlanRow) => string | number][]).map(([label, get]) => (
               <tr key={label} className="border-b border-gray-100 last:border-0">
-                <td className="p-3 text-gray-700">{label}</td>
+                <td className="p-2 text-gray-700 sm:p-3">{label}</td>
                 {plans.map((p) => (
                   <td key={p.key} className="p-3 tabular-nums text-gray-700">{get(p)}</td>
                 ))}

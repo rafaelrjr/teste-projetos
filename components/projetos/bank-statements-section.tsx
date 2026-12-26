@@ -1,4 +1,5 @@
 'use client';
+import { enqueueOffline } from '@/lib/offline/queue';
 
 import { useState, useEffect, useActionState, useRef, useTransition } from 'react';
 import { Plus, X, FileText, Download, Trash2, Landmark, Pencil, Check, Upload } from 'lucide-react';
@@ -303,7 +304,20 @@ function UploadForm({ projectId }: { projectId: string }) {
 
   const [state, formAction, pending] = useActionState<BankFormState, FormData>(
     async (prevState, formData) => {
-      const result = await uploadBankStatement(prevState, formData);
+      const saveOffline = async (): Promise<BankFormState> => {
+        await enqueueOffline('extrato', projectId, String(formData.get('bank_name') ?? 'Conta bancária'), formData);
+        formRef.current?.reset();
+        setOpen(false);
+        return { message: 'Sem sinal: o extrato foi salvo neste aparelho e será enviado quando a conexão voltar.' };
+      };
+      if (!navigator.onLine) return saveOffline();
+      let result: BankFormState;
+      try {
+        result = await uploadBankStatement(prevState, formData);
+      } catch {
+        if (!navigator.onLine) return saveOffline();
+        return { error: 'Falha de conexão ou arquivo grande demais. Tente de novo.' };
+      }
       if (result.message) {
         formRef.current?.reset();
         setOpen(false);

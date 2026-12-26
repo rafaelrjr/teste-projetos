@@ -1,4 +1,5 @@
 'use client';
+import { enqueueOffline } from '@/lib/offline/queue';
 
 import { useState, useEffect, useTransition } from 'react';
 import { FileText, Download, Trash2, CircleDollarSign, Receipt, ChevronDown, ChevronUp, Plus } from 'lucide-react';
@@ -68,7 +69,22 @@ export function InvoiceList({
       formData.set('payment_date', paymentDate);
       if (proofFile) formData.set('proof_file', proofFile);
 
-      const result: InvoiceFormState = await markInvoiceAsPaid({}, formData);
+      const saveOffline = async () => {
+        await enqueueOffline('comprovante', projectId, `NF ${invoice.invoice_number ?? ''} ${invoice.supplier_name ?? ''}`.trim(), formData);
+        setItems((prev) => prev.map((i) => (i.id === invoice.id ? { ...i, payment_status: 'pago', payment_date: paymentDate } : i)));
+        setPayingId(null);
+        alert('Sem sinal: o pagamento foi salvo neste aparelho e será enviado quando a conexão voltar.');
+      };
+      if (!navigator.onLine) return saveOffline();
+
+      let result: InvoiceFormState;
+      try {
+        result = await markInvoiceAsPaid({}, formData);
+      } catch {
+        if (!navigator.onLine) return saveOffline();
+        alert('Falha de conexão ou arquivo grande demais. Tente de novo.');
+        return;
+      }
       if (result.error) {
         alert(result.error);
         return;
