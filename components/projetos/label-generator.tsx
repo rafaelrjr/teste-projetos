@@ -27,6 +27,7 @@ type LabelConfig = {
   showTr: boolean;
   showTerm: boolean;
   showAmendment: boolean;
+  showGrantor: boolean;
   showTitle: boolean;
   showItemName: boolean;
   showPatrimony: boolean;
@@ -43,6 +44,7 @@ const DEFAULT_CONFIG: LabelConfig = {
   showTr: true,
   showTerm: true,
   showAmendment: true,
+  showGrantor: false,
   showTitle: false,
   showItemName: true,
   showPatrimony: true,
@@ -67,6 +69,7 @@ export function LabelGenerator({
   termType,
   termTypeLabels,
   amendmentNumber,
+  grantingPartner,
   initialPatrimonyNumber,
   budgetItems,
 }: {
@@ -80,6 +83,7 @@ export function LabelGenerator({
   termType: string | null;
   termTypeLabels: Record<string, string>;
   amendmentNumber: string | null;
+  grantingPartner: string | null;
   initialPatrimonyNumber: number;
   budgetItems: BudgetItem[];
 }) {
@@ -288,6 +292,12 @@ export function LabelGenerator({
                 Número da emenda
               </label>
             )}
+            {grantingPartner && (
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" checked={config.showGrantor} onChange={(e) => updateConfig('showGrantor', e.target.checked)} />
+                Concedente / parceiro
+              </label>
+            )}
             <label className="flex items-center gap-2 text-sm text-gray-700">
               <input type="checkbox" checked={config.showItemName} onChange={(e) => updateConfig('showItemName', e.target.checked)} />
               Nome do item
@@ -407,6 +417,9 @@ export function LabelGenerator({
                 {config.showTerm && termLine && <p className="text-[9px] text-gray-500">{termLine}</p>}
                 {config.showAmendment && amendmentNumber && (
                   <p className="text-[9px] text-gray-500">Emenda nº {amendmentNumber}</p>
+                )}
+                {config.showGrantor && grantingPartner && (
+                  <p className="text-[9px] leading-tight text-gray-500">{grantingPartner}</p>
                 )}
                 {config.showPatrimony && (
                   <p className="mt-0.5 text-[9px] font-semibold text-gray-700">

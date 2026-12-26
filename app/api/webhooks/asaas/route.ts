@@ -3,6 +3,9 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { patchForEvent, type SubState } from '@/lib/billing/asaas-events';
 import { updateSubscription } from '@/lib/billing/asaas';
+import { notifyOrgAdmins, orgCompanyName } from '@/lib/email/notify';
+import { paymentConfirmedMail, paymentOverdueMail, subscriptionCanceledMail } from '@/lib/email/templates';
+import { GRACE_DAYS } from '@/lib/billing/asaas-events';
 
 export const dynamic = 'force-dynamic';
 
@@ -72,6 +75,15 @@ export async function POST(request: Request) {
       console.error('[asaas-webhook] atualização', error.message);
       await admin.from('billing_events').delete().eq('event_id', eventId); // libera para o reenvio
       return NextResponse.json({ error: 'retry' }, { status: 500 });
+    }
+    // Aviso por e-mail aos administradores (só quando o estado realmente mudou e nunca derruba o webhook).
+    try {
+      const company = await orgCompanyName(sub.organization_id);
+      if (event === 'PAYMENT_CONFIRMED' || event === 'PAYMENT_RECEIVED') await notifyOrgAdmins(sub.organization_id, paymentConfirmedMail({ company }));
+      else if (event === 'PAYMENT_OVERDUE') await notifyOrgAdmins(sub.organization_id, paymentOverdueMail({ company, graceDays: GRACE_DAYS }));
+      else if (event === 'SUBSCRIPTION_DELETED' || event === 'SUBSCRIPTION_INACTIVATED') await notifyOrgAdmins(sub.organization_id, subscriptionCanceledMail({ company }));
+    } catch (e) {
+      console.error('[asaas-webhook] e-mail', e instanceof Error ? e.message : e);
     }
   }
   return NextResponse.json({ ok: true });

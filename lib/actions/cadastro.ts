@@ -5,6 +5,8 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { sendEmail } from '@/lib/email/send';
+import { welcomeMail } from '@/lib/email/templates';
 import { createClient } from '@/lib/supabase/server';
 import { formatCnpj, isValidCnpj, onlyDigits } from '@/lib/utils/cnpj';
 import { LEGAL_VERSION, signupEnabled } from '@/lib/legal';
@@ -118,6 +120,9 @@ export async function signUpInstitution(_prev: UserFormState, formData: FormData
     await admin.auth.admin.deleteUser(created.user.id);
     return { error: `Não foi possível concluir o cadastro. ${friendlyError(e as { message?: string })}` };
   }
+
+  // E-mail de boas-vindas (não bloqueia o cadastro se falhar).
+  await sendEmail({ to: d.email, ...welcomeMail({ name: d.full_name, company: d.company_name }) }).catch(() => false);
 
   const supabase = await createClient();
   const { error: signInError } = await supabase.auth.signInWithPassword({ email: d.email, password: d.password });

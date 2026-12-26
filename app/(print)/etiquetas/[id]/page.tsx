@@ -31,6 +31,7 @@ export default async function EtiquetasPage({ params }: { params: Promise<{ id: 
       termType={project.term_type}
       termTypeLabels={termTypeLabels}
       amendmentNumber={project.parliamentary_amendment_number}
+      grantingPartner={project.granting_partner}
       initialPatrimonyNumber={project.next_patrimony_number}
       budgetItems={budgetItems}
     />

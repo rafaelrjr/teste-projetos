@@ -2,7 +2,7 @@
 // (os chamados continuam aparecendo no painel do dono).
 // RESEND_FROM: remetente, ex.: "Peo Projetos <avisos@peosistemas.com.br>" (exige domínio verificado no Resend).
 // Sem RESEND_FROM usa o remetente de testes do Resend, que só entrega para o e-mail dono da conta Resend.
-export async function sendEmail(opts: { to: string | string[]; subject: string; text: string; replyTo?: string }): Promise<boolean> {
+export async function sendEmail(opts: { to: string | string[]; subject: string; text: string; html?: string; replyTo?: string }): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
   try {
@@ -14,6 +14,7 @@ export async function sendEmail(opts: { to: string | string[]; subject: string; 
         to: opts.to,
         subject: opts.subject,
         text: opts.text,
+        ...(opts.html ? { html: opts.html } : {}),
         reply_to: opts.replyTo,
       }),
     });
