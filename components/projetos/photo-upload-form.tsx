@@ -162,7 +162,7 @@ export function PhotoUploadForm({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">Fotos (pode selecionar várias de uma vez)</label>
           <input aria-label="Fotos (pode selecionar várias de uma vez)"
             type="file"
@@ -200,7 +200,7 @@ export function PhotoUploadForm({
           />
         </div>
 
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">
             Itens relacionados (opcional — marque quantos aparecerem na foto)
           </label>

@@ -273,6 +273,14 @@ export function OnboardingWizard({ show, settings, brandColorEnabled }: { show: 
               />
             </div>
           </HelpField>
+          <HelpField
+            label="Sobre a instituição"
+            optional
+            hint="Uma frase dizendo quem vocês são (até 300 caracteres). A inteligência artificial usa isso para entender editais e escrever projetos no contexto certo."
+            example="associação sem fins lucrativos que atende crianças com deficiência"
+          >
+            <textarea name="about" value={about} onChange={(e) => setAbout(e.target.value)} maxLength={300} rows={3} className={input} />
+          </HelpField>
           {brandColorEnabled && (
             <div>
               <p className="text-sm font-medium text-gray-700">
@@ -283,14 +291,6 @@ export function OnboardingWizard({ show, settings, brandColorEnabled }: { show: 
               {color && <input type="hidden" name="brand_color" value={color} />}
             </div>
           )}
-          <HelpField
-            label="Sobre a instituição"
-            optional
-            hint="Uma frase dizendo quem vocês são (até 300 caracteres). A inteligência artificial usa isso para entender editais e escrever projetos no contexto certo."
-            example="associação sem fins lucrativos que atende crianças com deficiência"
-          >
-            <textarea name="about" value={about} onChange={(e) => setAbout(e.target.value)} maxLength={300} rows={3} className={input} />
-          </HelpField>
         </div>
 
         <div className={step === 4 ? 'space-y-3' : 'hidden'}>

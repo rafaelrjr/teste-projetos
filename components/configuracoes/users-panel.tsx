@@ -116,12 +116,12 @@ export function UsersPanel({ users, currentUserId }: { users: Profile[]; current
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-medium text-gray-600">Nome completo</label>
               <input aria-label="Nome completo" name="full_name" required className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
               {state.errors?.full_name && <p className="mt-1 text-xs text-status-danger">{state.errors.full_name[0]}</p>}
             </div>
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-medium text-gray-600">E-mail</label>
               <input aria-label="E-mail" name="email" type="email" required className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm" />
               {state.errors?.email && <p className="mt-1 text-xs text-status-danger">{state.errors.email[0]}</p>}

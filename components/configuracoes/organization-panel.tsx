@@ -38,14 +38,14 @@ export function OrganizationPanel({ settings, brandColorEnabled = true }: { sett
             Sem logo
           </div>
         )}
-        <div>
+        <div className="min-w-0">
           <label className="mb-1 block text-xs font-medium text-gray-600">Logo (PNG, JPG ou SVG)</label>
-          <input aria-label="Logo (PNG, JPG ou SVG)" type="file" name="logo" accept="image/*" className="text-xs" />
+          <input aria-label="Logo (PNG, JPG ou SVG)" type="file" name="logo" accept="image/*" className="w-full text-xs" />
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">Razão social / Nome da instituição</label>
           <input aria-label="Razão social / Nome da instituição"
             name="company_name"
@@ -63,7 +63,7 @@ export function OrganizationPanel({ settings, brandColorEnabled = true }: { sett
           <label className="mb-1 block text-xs font-medium text-gray-600">Telefone</label>
           <MaskedInput aria-label="Telefone" name="phone" mask="phone" defaultValue={settings?.phone} className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
         </div>
-        <div>
+        <div className="sm:col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">E-mail institucional</label>
           <input aria-label="E-mail institucional"
             name="email"
@@ -73,7 +73,11 @@ export function OrganizationPanel({ settings, brandColorEnabled = true }: { sett
             className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm"
           />
         </div>
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
+          <label className="mb-1 block text-xs font-medium text-gray-600">Endereço</label>
+          <AddressField value={address} onChange={setAddress} />
+        </div>
+        <div className="sm:col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">Sobre a instituição (usado pela IA)</label>
           <input aria-label="Sobre a instituição (usado pela IA)"
             name="about"
@@ -87,26 +91,22 @@ export function OrganizationPanel({ settings, brandColorEnabled = true }: { sett
           </p>
           {state.errors?.about && <p className="mt-1 text-xs text-status-danger">{state.errors.about[0]}</p>}
         </div>
+        {settings?.email_alerts !== undefined && (
+          <label className="sm:col-span-2 flex items-start gap-2 text-xs text-gray-600">
+            <input type="hidden" name="email_alerts_shown" value="1" />
+            <input type="checkbox" name="email_alerts" defaultChecked={settings.email_alerts !== false} className="mt-0.5" />
+            <span>Avisar os administradores por e-mail sobre prazos de vigência e pendências (resumo às segundas).</span>
+          </label>
+        )}
         {!brandColorEnabled ? (
-          <p className="col-span-2 text-xs text-gray-500">A cor da marca está disponível a partir do plano Profissional.</p>
+          <p className="sm:col-span-2 text-xs text-gray-500">A cor da marca está disponível a partir do plano Profissional.</p>
         ) : (
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <p className="mb-1 text-xs font-medium text-gray-600">Cor da sua marca</p>
           <BrandColorPicker color={color ?? DEFAULT_BRAND} onChange={setColor} />
           {color && <input type="hidden" name="brand_color" value={color} />}
           <p className="mt-1 text-xs text-gray-400">Aparece nos botões, links, destaques e na tela de login da sua instituição.</p>
         </div>
-        )}
-        <div className="col-span-2">
-          <label className="mb-1 block text-xs font-medium text-gray-600">Endereço</label>
-          <AddressField value={address} onChange={setAddress} />
-        </div>
-        {settings?.email_alerts !== undefined && (
-          <label className="col-span-2 flex items-start gap-2 text-xs text-gray-600">
-            <input type="hidden" name="email_alerts_shown" value="1" />
-            <input type="checkbox" name="email_alerts" defaultChecked={settings.email_alerts !== false} className="mt-0.5" />
-            <span>Avisar os administradores por e-mail sobre prazos de vigência e pendências (resumo às segundas).</span>
-          </label>
         )}
       </div>
 

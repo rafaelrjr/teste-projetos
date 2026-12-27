@@ -54,7 +54,7 @@ export function BudgetItemForm({ projectId, categoryOptions }: { projectId: stri
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">Nome do item</label>
           <input aria-label="Nome do item"
             name="item_name"
@@ -111,7 +111,7 @@ export function BudgetItemForm({ projectId, categoryOptions }: { projectId: stri
           />
         </div>
 
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">Observações (opcional)</label>
           <input aria-label="Observações (opcional)"
             name="notes"
