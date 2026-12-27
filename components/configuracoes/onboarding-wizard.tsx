@@ -6,6 +6,7 @@ import { ImagePlus, Rocket } from 'lucide-react';
 import { updateOrganizationSettings, type UserFormState } from '@/lib/actions/configuracoes';
 import { WizardModal, HelpField } from '@/components/ui/wizard-modal';
 import { PRODUCT_NAME } from '@/lib/product';
+import { AddressField } from '@/components/configuracoes/address-field';
 import { BrandColorPicker } from '@/components/configuracoes/brand-color-picker';
 import { DEFAULT_BRAND, isReadableBrand } from '@/lib/utils/color';
 
@@ -240,7 +241,7 @@ export function OnboardingWizard({ show, settings, brandColorEnabled }: { show: 
             <input name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
           </HelpField>
           <HelpField label="Endereço" optional hint="Endereço completo, como deve sair no cabeçalho dos relatórios." example="Rua das Flores, 100 - Centro - Cidade/UF">
-            <input name="address" value={address} onChange={(e) => setAddress(e.target.value)} className={input} />
+            <AddressField value={address} onChange={setAddress} />
           </HelpField>
         </div>
 

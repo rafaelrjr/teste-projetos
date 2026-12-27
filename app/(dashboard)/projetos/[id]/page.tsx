@@ -36,6 +36,7 @@ import { PortalGuide, type PortalGuideData } from '@/components/projetos/portal-
 import { PORTALS, PORTAL_FIELDS, portalFieldStatus, type PortalKey, type PortalCtx } from '@/lib/utils/portais';
 import { goalPercent } from '@/lib/utils/metas';
 import { summarizeFinance, percentOf } from '@/lib/utils/financeiro';
+import { visibleSections } from '@/lib/public-page/sections';
 import { PublicVerificationCard } from '@/components/projetos/public-verification-card';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import Link from 'next/link';
@@ -196,6 +197,8 @@ export default async function ProjetoDetalhePage({
             enabled={Boolean(project.public_verification_enabled)}
             withFiles={Boolean(project.public_verification_files)}
             readOnly={!canEdit}
+            sections={visibleSections(project.public_sections)}
+            message={project.public_message ?? ''}
           />
 
           <Section title="O que falta neste projeto" description="Os avisos somem sozinhos quando a ação é feita.">

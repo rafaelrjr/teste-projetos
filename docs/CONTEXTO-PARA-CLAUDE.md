@@ -39,7 +39,7 @@ Atualizado em 26/12/2026. Este arquivo vai dentro do zip do projeto. Rafael (don
 ## 5. Mapa rápido do código
 - `app/(dashboard)/…` telas logadas; `app/(print)/…` documentos para impressão; `app/verificar`, `app/v`, `app/exemplo`, `app/cadastro`, `app/dono`, `app/api/{webhooks/asaas,cron/backup,cron/lembretes,interesse}`.
 - `lib/actions/*` server actions (ex.: `notas-fiscais.ts`, `bancario.ts`, `plano.ts`, `projetos.ts`, `dono.ts`, `assinatura.ts`, `cadastro.ts`); `lib/billing/*` (features, entitlements, asaas, asaas-events); `lib/supabase/{server,admin,client}.ts`; `lib/data/request.ts` (cache por requisição); `lib/auth/owner.ts` (`OWNER_EMAILS`).
-- Migrações em `supabase/migrations/` (última: `20270104000000_ajustes_acesso.sql`). Para banco existente rode `Atualizacao-revisao-completa.sql`; instalação nova: `Banco-completo-instalacao-nova.sql`.
+- Migrações em `supabase/migrations/` (última: `20270105000000_avisos_pagina_publica.sql`). Para banco existente rode `Atualizacao-revisao-completa.sql`; instalação nova: `Banco-completo-instalacao-nova.sql`.
 - Convenções: `'use server'` só exporta funções async; ações devolvem `{error?, message?}`; erros amigáveis via `friendlyError`; só equipe (`currentUserIsStaff`) grava; modo consulta via `org_can_write`; cores via tokens `brand`, `status-ok`, `status-danger`.
 
 ## 6. Regras de segurança (sempre)
@@ -68,5 +68,5 @@ Atualizado em 26/12/2026. Este arquivo vai dentro do zip do projeto. Rafael (don
 2. ~~Cor da marca no assistente inicial~~ (feito em 26/12).
 3. Redesenho mobile de outras telas que sobrarem (as principais já estão boas).
 4. (feito em 26/12: excluir apaga o registro antes do arquivo; valor vazio não vira 0; item de orçamento com nota não é excluído; cor padrão Índigo. Rodar `Atualizacao-protecao-e-cor.sql`.) Restam da revisão: bucket `organization-assets` (política de listagem), campo de CEP (opcional).
-5. Página pública configurável do projeto (ideias C/D, opcional).
+5. (feito 27/12: avisos de prazo por e-mail no cron `lembretes`; CEP no endereço; página pública com seções e mensagem. Rodar `Atualizacao-avisos-e-pagina-publica.sql`.)
 6. **Por último:** atualizar o manual do usuário (o atual está desatualizado: https://claude.ai/artifact/SQELqFau3VApTh9ygUZfYM) e o texto do site se os planos mudarem.

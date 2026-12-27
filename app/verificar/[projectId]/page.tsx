@@ -1,3 +1,4 @@
+import { visibleSections, type PublicSection } from '@/lib/public-page/sections';
 import { ScrollTop } from '@/components/ui/scroll-top';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
@@ -97,6 +98,11 @@ export default async function VerificarProjetoPage({
   const { data: orgRow } = await admin.from('organizations').select('active').eq('id', project.organization_id).maybeSingle();
   if (!orgRow?.active) notFound();
   const showFiles = Boolean(project.public_verification_files);
+  // Consulta separada: se o SQL novo ainda não rodou, a página continua abrindo com tudo.
+  const { data: content } = await admin.from('projects').select('public_sections, public_message').eq('id', projectId).maybeSingle();
+  const sections = visibleSections(content?.public_sections);
+  const show = (s: PublicSection) => sections.includes(s);
+  const publicMessage = (content?.public_message as string | null) ?? null;
 
   // Marca e listas de opções da organização DONA deste projeto (esta página é
   // pública e usa a chave de serviço, então a organização é sempre derivada do
@@ -123,10 +129,10 @@ export default async function VerificarProjetoPage({
   // Notas, comprovantes e extratos só têm link se a instituição permitiu.
   // E só assina caminhos que pertencem a ESTE projeto (prefixo "<id>/").
   const allPaths = [
-    ...(documents ?? []).map((d) => d.file_path),
-    ...(photos ?? []).map((p) => p.file_path),
-    ...(showFiles ? (bankStatements ?? []).map((s) => s.file_path).filter((p): p is string => Boolean(p)) : []),
-    ...(showFiles ? (invoices ?? []).flatMap((i) => [i.file_path, i.payment_proof_path].filter(Boolean) as string[]) : []),
+    ...(show('documentos') ? (documents ?? []).map((d) => d.file_path) : []),
+    ...(show('fotos') ? (photos ?? []).map((p) => p.file_path) : []),
+    ...(showFiles && show('extratos') ? (bankStatements ?? []).map((s) => s.file_path).filter((p): p is string => Boolean(p)) : []),
+    ...(showFiles && show('notas') ? (invoices ?? []).flatMap((i) => [i.file_path, i.payment_proof_path].filter(Boolean) as string[]) : []),
   ].filter((p) => p.startsWith(`${projectId}/`));
   const urlMap = new Map<string, string>();
   if (allPaths.length > 0) {
@@ -211,7 +217,12 @@ export default async function VerificarProjetoPage({
           </div>
         </div>
 
+        {publicMessage && (
+          <p className="mb-6 whitespace-pre-line rounded-2xl border border-gray-200 bg-white p-5 text-sm text-gray-700">{publicMessage}</p>
+        )}
+
         {/* Itens do orçamento */}
+        {show('orcamento') && (
         <Section title="Itens do orçamento">
           <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
             <table className="table-cards w-full min-w-[600px] text-sm">
@@ -241,8 +252,10 @@ export default async function VerificarProjetoPage({
             {(budgetItems ?? []).length === 0 && <p className="p-4 text-center text-sm text-gray-400">Nenhum item cadastrado.</p>}
           </div>
         </Section>
+        )}
 
         {/* Notas fiscais */}
+        {show('notas') && (
         <Section title="Notas fiscais e pagamentos">
           <div className="space-y-2">
             {(invoices ?? []).map((inv) => (
@@ -289,8 +302,10 @@ export default async function VerificarProjetoPage({
             {(invoices ?? []).length === 0 && <p className="text-sm text-gray-400">Nenhuma nota fiscal cadastrada.</p>}
           </div>
         </Section>
+        )}
 
         {/* Extratos bancários */}
+        {show('extratos') && (
         <Section title="Extratos bancários">
           <div className="space-y-3">
             {(['corrente', 'investimento'] as const).map((type) => {
@@ -324,8 +339,10 @@ export default async function VerificarProjetoPage({
             })}
           </div>
         </Section>
+        )}
 
         {/* Fotos de comprovação */}
+        {show('fotos') && (
         <Section title="Fotos de comprovação">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {(photos ?? []).map((photo) => {
@@ -352,8 +369,10 @@ export default async function VerificarProjetoPage({
           </div>
           {(photos ?? []).length === 0 && <p className="text-sm text-gray-400">Nenhuma foto anexada.</p>}
         </Section>
+        )}
 
         {/* Documentos-base */}
+        {show('documentos') && (
         <Section title="Documentos-base">
           <div className="space-y-2">
             {(documents ?? []).map((doc) => (
@@ -375,9 +394,10 @@ export default async function VerificarProjetoPage({
             {(documents ?? []).length === 0 && <p className="text-sm text-gray-400">Nenhum documento anexado.</p>}
           </div>
         </Section>
+        )}
 
         {/* Requisitos e conformidade */}
-        {(requirements ?? []).length > 0 && (
+        {show('requisitos') && (requirements ?? []).length > 0 && (
           <Section title="Regras e requisitos do projeto">
             <div className="space-y-2">
               {(requirements ?? []).map((req) => (

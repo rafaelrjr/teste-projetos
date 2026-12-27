@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { setPublicVerification } from '@/lib/actions/verificacao-publica';
+import { savePublicPageContent, setPublicVerification } from '@/lib/actions/verificacao-publica';
+import { ALL_PUBLIC_SECTIONS, PUBLIC_SECTIONS, type PublicSection } from '@/lib/public-page/sections';
 
 // Controle do link aberto pelo QR Code das etiquetas.
 export function PublicVerificationCard({
@@ -9,16 +10,31 @@ export function PublicVerificationCard({
   enabled,
   withFiles,
   readOnly,
+  sections,
+  message,
 }: {
   projectId: string;
   enabled: boolean;
   withFiles: boolean;
   readOnly?: boolean;
+  sections: PublicSection[];
+  message: string;
 }) {
   const [on, setOn] = useState(enabled);
   const [files, setFiles] = useState(withFiles);
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [shown, setShown] = useState<PublicSection[]>(sections);
+  const [text, setText] = useState(message);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  function saveContent() {
+    setSaved(null);
+    startTransition(async () => {
+      const res = await savePublicPageContent(projectId, shown, text);
+      setSaved(res.error ?? res.message ?? null);
+    });
+  }
 
   function save(nextOn: boolean, nextFiles: boolean) {
     const prev = { on, files };
@@ -61,6 +77,37 @@ export function PublicVerificationCard({
           <input type="checkbox" checked={files} disabled={readOnly || pending} onChange={(e) => save(on, e.target.checked)} className="mt-0.5" />
           <span>Mostrar também os arquivos das notas fiscais, comprovantes de pagamento e extratos bancários.</span>
         </label>
+      )}
+      {on && (
+        <details className="mt-3 border-t border-gray-100 pt-3">
+          <summary className="cursor-pointer text-xs font-medium text-brand">Escolher o que aparece</summary>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {ALL_PUBLIC_SECTIONS.map((key) => (
+              <label key={key} className="flex items-center gap-2 text-xs text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={shown.includes(key)}
+                  disabled={readOnly || pending}
+                  onChange={(e) => { setSaved(null); setShown((prev) => (e.target.checked ? [...prev, key] : prev.filter((k) => k !== key))); }}
+                />
+                {PUBLIC_SECTIONS[key]}
+              </label>
+            ))}
+          </div>
+          <label className="mt-3 block text-xs text-gray-600">
+            Mensagem no topo da página (opcional)
+            <textarea value={text} maxLength={600} rows={3} disabled={readOnly || pending} onChange={(e) => { setSaved(null); setText(e.target.value); }} className="mt-1 w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+          </label>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            {!readOnly && (
+              <button type="button" disabled={pending} onClick={saveContent} className="rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
+                {pending ? 'Salvando...' : 'Salvar'}
+              </button>
+            )}
+            <a href={`/verificar/${projectId}`} target="_blank" rel="noreferrer" className="text-xs text-brand underline">Ver como fica</a>
+            {saved && <span role="status" className="text-xs text-gray-500">{saved}</span>}
+          </div>
+        </details>
       )}
       {msg && <p className="mt-2 text-xs text-status-danger">{msg}</p>}
     </div>

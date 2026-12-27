@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { sendDeadlineAlerts } from '@/lib/alerts/send';
 import { notifyOrgAdmins, orgCompanyName } from '@/lib/email/notify';
 import { trialEndingMail, trialEndedMail } from '@/lib/email/templates';
 
@@ -52,5 +53,6 @@ export async function GET(request: Request) {
     await notifyOrgAdmins(orgId, mail);
     sent++;
   }
-  return NextResponse.json({ ok: true, sent });
+  const alerts = await sendDeadlineAlerts();
+  return NextResponse.json({ ok: true, sent, alerts });
 }

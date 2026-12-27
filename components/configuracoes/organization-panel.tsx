@@ -4,6 +4,7 @@ import { MaskedInput } from '@/components/ui/masked-input';
 
 import { useActionState, useState } from 'react';
 import { DEFAULT_BRAND } from '@/lib/utils/color';
+import { AddressField } from '@/components/configuracoes/address-field';
 import { BrandColorPicker } from '@/components/configuracoes/brand-color-picker';
 import { updateOrganizationSettings, type UserFormState } from '@/lib/actions/configuracoes';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
@@ -12,6 +13,7 @@ type OrgSettings = {
   company_name: string;
   cnpj: string | null;
   address: string | null;
+  email_alerts?: boolean | null;
   phone: string | null;
   email: string | null;
   about: string | null;
@@ -23,6 +25,7 @@ export function OrganizationPanel({ settings, brandColorEnabled = true }: { sett
   const [state, formAction, pending] = useActionState<UserFormState, FormData>(updateOrganizationSettings, {});
   const logoUrl = getPublicLogoUrl(settings?.logo_path ?? null);
   const [color, setColor] = useState<string | null>(settings?.brand_color ?? null);
+  const [address, setAddress] = useState(settings?.address ?? '');
 
   return (
     <form action={formAction} className="rounded-2xl border border-gray-200 bg-white p-5">
@@ -96,8 +99,15 @@ export function OrganizationPanel({ settings, brandColorEnabled = true }: { sett
         )}
         <div className="col-span-2">
           <label className="mb-1 block text-xs font-medium text-gray-600">Endereço</label>
-          <input aria-label="Endereço" name="address" defaultValue={settings?.address ?? ''} className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+          <AddressField value={address} onChange={setAddress} />
         </div>
+        {settings?.email_alerts !== undefined && (
+          <label className="col-span-2 flex items-start gap-2 text-xs text-gray-600">
+            <input type="hidden" name="email_alerts_shown" value="1" />
+            <input type="checkbox" name="email_alerts" defaultChecked={settings.email_alerts !== false} className="mt-0.5" />
+            <span>Avisar os administradores por e-mail sobre prazos de vigência e pendências (resumo às segundas).</span>
+          </label>
+        )}
       </div>
 
       {state.error && <p className="mt-2 text-sm text-status-danger">{state.error}</p>}

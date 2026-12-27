@@ -118,3 +118,16 @@ export function subscriptionCanceledMail(o: { company: string }): Mail {
     { label: 'Assinar de novo', url: `${siteUrl()}/configuracoes` }
   );
 }
+
+export function alertsMail(o: { company: string; deadlines: string[]; summary: string[] }): Mail {
+  const paragraphs = [`Avisos de <b>${esc(o.company)}</b>:`];
+  if (o.deadlines.length) paragraphs.push('<b>Prazos</b>', ...o.deadlines.map((d) => `• ${esc(d)}`));
+  if (o.summary.length) paragraphs.push('<b>Resumo da semana</b>', ...o.summary.map((d) => `• ${esc(d)}`));
+  return build(
+    o.deadlines.length ? `${PRODUCT_NAME}: prazo de projeto chegando` : `${PRODUCT_NAME}: pendências da semana`,
+    o.deadlines.length ? 'Atenção aos prazos' : 'O que está pendente',
+    paragraphs,
+    { label: 'Ver no sistema', url: `${siteUrl()}/dashboard` },
+    'Para parar de receber, desligue os avisos em Configurações > Dados da instituição.'
+  );
+}

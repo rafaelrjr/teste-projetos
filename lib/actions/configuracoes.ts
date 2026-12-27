@@ -211,6 +211,7 @@ export async function updateOrganizationSettings(
     about: parsed.data.about || null,
     ...(formData.has('brand_color') && !(await requireFeature('brand_color')).error ? { brand_color: brandColor } : {}),
     updated_by: userId,
+    ...(formData.get('email_alerts_shown') === '1' ? { email_alerts: formData.get('email_alerts') === 'on' } : {}),
     ...(logoPath ? { logo_path: logoPath } : {}),
     // O assistente de configuração inicial envia este campo ao concluir.
     ...(formData.get('complete_onboarding') === '1' ? { onboarding_completed_at: new Date().toISOString() } : {}),
