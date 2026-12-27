@@ -53,7 +53,7 @@ export async function POST(request: Request) {
 
   const { data: sub } = await admin
     .from('subscriptions')
-    .select('organization_id, status, plan_key, pending_plan_key, current_period_end, grace_until, billing_cycle, price_cents, pending_cycle, pending_price_cents')
+    .select('organization_id, status, plan_key, pending_plan_key, current_period_end, grace_until, trial_ends_at, billing_cycle, price_cents, pending_cycle, pending_price_cents')
     .eq('asaas_subscription_id', subscriptionId)
     .maybeSingle();
   if (!sub) return NextResponse.json({ ok: true, ignored: true }); // assinatura que não é (mais) a vigente

@@ -110,7 +110,13 @@ export function PlanPanel({
             Troca agendada: a partir da próxima renovação{e.current_period_end ? ` (${fmtDate(e.current_period_end)})` : ''} seu plano passa a ser o {plans.find((p) => p.key === extra.pending_plan_key)?.name ?? ''}, com cobrança {cycleLabel(toCycle(extra.pending_cycle ?? currentCycle))}. Até lá nada muda.
           </p>
         )}
-        {extra?.pending_plan_key && extra.asaas_last_invoice_url && (
+        {extra?.pending_plan_key && extra.asaas_last_invoice_url && e.status === 'trialing' && e.can_write && (
+          <p className="mt-4 rounded-md bg-blue-50 p-3 text-xs text-blue-900">
+            Você escolheu o plano {plans.find((p) => p.key === extra.pending_plan_key)?.name ?? ''}. A primeira cobrança vence em {fmtDate(e.trial_ends_at)}, no fim do teste, e o plano é liberado quando o pagamento for confirmado.{' '}
+            <a href={extra.asaas_last_invoice_url} target="_blank" rel="noreferrer" className="font-medium underline">Abrir fatura</a>
+          </p>
+        )}
+        {extra?.pending_plan_key && extra.asaas_last_invoice_url && !(e.status === 'trialing' && e.can_write) && (
           <p className="mt-4 rounded-md bg-amber-50 p-3 text-xs text-amber-900">
             Pagamento do plano {plans.find((p) => p.key === extra.pending_plan_key)?.name ?? ''} aguardando confirmação.{' '}
             <a href={extra.asaas_last_invoice_url} target="_blank" rel="noreferrer" className="font-medium underline">Abrir fatura</a>
@@ -121,6 +127,7 @@ export function PlanPanel({
             {canPay ? (
               <>
                 Escolha o plano na tabela abaixo. O pagamento é feito em uma página segura (Pix, boleto ou cartão) e a renovação é automática, por mês ou por ano.{' '}
+                {e.status === 'trialing' && e.can_write && 'Assinando durante o teste, a primeira cobrança só vence quando o teste acabar. '}
                 {e.status === 'active' && extra?.has_asaas && <CancelButton />}
               </>
             ) : (

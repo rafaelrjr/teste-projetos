@@ -8,6 +8,7 @@ export type SubState = {
   pending_plan_key: string | null;
   current_period_end: string | null;
   grace_until: string | null;
+  trial_ends_at?: string | null;
   billing_cycle?: Cycle;
   price_cents?: number | null;
   pending_cycle?: Cycle | null;
@@ -35,7 +36,10 @@ export function patchForEvent(event: string, sub: SubState, now: Date, paidCents
       const currentEnd = sub.current_period_end ? new Date(sub.current_period_end) : null;
       // Quem cancelou e voltou não perde o tempo que já tinha pago.
       const keepsTime = sub.status === 'active' || sub.status === 'canceled';
-      const base = keepsTime && currentEnd && currentEnd > now ? currentEnd : now;
+      // Quem paga antes do fim do teste não perde os dias grátis.
+      const trialEnd = sub.status === 'trialing' && sub.trial_ends_at ? new Date(sub.trial_ends_at) : null;
+      const paidUntil = trialEnd ?? (keepsTime ? currentEnd : null);
+      const base = paidUntil && paidUntil > now ? paidUntil : now;
       // A troca agendada só vale quando chega a cobrança no valor novo (não a antiga, paga depois).
       const applyPending = !sub.pending_price_cents || !paidCents || paidCents === sub.pending_price_cents;
       const cycle: Cycle = (applyPending ? sub.pending_cycle : null) ?? sub.billing_cycle ?? 'monthly';
@@ -63,6 +67,8 @@ export function patchForEvent(event: string, sub: SubState, now: Date, paidCents
     case 'SUBSCRIPTION_DELETED':
     case 'SUBSCRIPTION_INACTIVATED':
       if (sub.status === 'canceled') return null;
+      // No teste, apagar a cobrança só desfaz a escolha do plano; o teste segue até o fim.
+      if (sub.status === 'trialing') return { pending_plan_key: null, pending_cycle: null, pending_price_cents: null, asaas_last_invoice_url: null };
       return { status: 'canceled', pending_plan_key: null, pending_cycle: null, pending_price_cents: null };
     default:
       return null;

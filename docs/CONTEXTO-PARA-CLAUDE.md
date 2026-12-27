@@ -24,6 +24,7 @@ Atualizado em 26/12/2026. Este arquivo vai dentro do zip do projeto. Rafael (don
 - Cortesia (não pública): tudo, IA 150/mês.
 - Teste grátis 14 dias no Profissional, sem cartão. Terminou sem assinar → **modo consulta** (nunca apagar dados). Atraso → 7 dias de carência.
 - **Anual:** `plans.price_yearly_cents` (padrão 10× o mensal; vazio/0 = não oferece), editável em /dono/planos. `subscriptions.price_cents` guarda o valor contratado. Trocar mensal↔anual recria a assinatura no Asaas com 1ª cobrança na próxima renovação (falta testar no sandbox).
+- Assinar durante o teste: 1ª cobrança vence no fim do teste. Site: Essencial/Completo = "Contratar", Profissional = testar ou contratar; o pedido vai no texto do formulário. (27/12; rodar `Atualizacao-ajustes-acesso.sql`; bucket de logos já restrito.)
 - Contrato por instituição (CNPJ único). Upgrade: cobrança proporcional, libera após pagamento. Downgrade: na próxima renovação.
 - Mudar preço no painel vale só para novas assinaturas/trocas; assinantes antigos mantêm o valor contratado. **O site tem os preços escritos à mão** e precisa ser editado e republicado.
 - Recursos por plano: `lib/billing/features.ts` (tipo `Feature`, `hasFeature`) + coluna `plans.features` (jsonb). Novo recurso = chave nova no tipo + SQL atualizando `plans` + checagem na tela (`UpgradeNotice` em páginas de impressão).
@@ -38,7 +39,7 @@ Atualizado em 26/12/2026. Este arquivo vai dentro do zip do projeto. Rafael (don
 ## 5. Mapa rápido do código
 - `app/(dashboard)/…` telas logadas; `app/(print)/…` documentos para impressão; `app/verificar`, `app/v`, `app/exemplo`, `app/cadastro`, `app/dono`, `app/api/{webhooks/asaas,cron/backup,cron/lembretes,interesse}`.
 - `lib/actions/*` server actions (ex.: `notas-fiscais.ts`, `bancario.ts`, `plano.ts`, `projetos.ts`, `dono.ts`, `assinatura.ts`, `cadastro.ts`); `lib/billing/*` (features, entitlements, asaas, asaas-events); `lib/supabase/{server,admin,client}.ts`; `lib/data/request.ts` (cache por requisição); `lib/auth/owner.ts` (`OWNER_EMAILS`).
-- Migrações em `supabase/migrations/` (última: `20270103000000_protecao_e_cor.sql`). Para banco existente rode `Atualizacao-revisao-completa.sql`; instalação nova: `Banco-completo-instalacao-nova.sql`.
+- Migrações em `supabase/migrations/` (última: `20270104000000_ajustes_acesso.sql`). Para banco existente rode `Atualizacao-revisao-completa.sql`; instalação nova: `Banco-completo-instalacao-nova.sql`.
 - Convenções: `'use server'` só exporta funções async; ações devolvem `{error?, message?}`; erros amigáveis via `friendlyError`; só equipe (`currentUserIsStaff`) grava; modo consulta via `org_can_write`; cores via tokens `brand`, `status-ok`, `status-danger`.
 
 ## 6. Regras de segurança (sempre)

@@ -143,11 +143,14 @@ export async function startCheckout(planKey: string, chosenCycle: Cycle = 'month
       await admin.from('subscriptions').update({ asaas_customer_id: customerId }).eq('organization_id', orgId);
     }
 
+    // Quem assina durante o teste só é cobrado quando o teste acaba.
+    const trialEnd = sub.status === 'trialing' && sub.trial_ends_at && new Date(sub.trial_ends_at) > new Date() ? new Date(sub.trial_ends_at) : null;
+
     const created = await createSubscription({
       customer: customerId,
       value,
       cycle,
-      nextDueDate: today(),
+      nextDueDate: trialEnd ? localDate(trialEnd) : today(),
       description,
       externalReference: orgId,
     });

@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   const now = Date.now();
   const { data: subs } = await admin
     .from('subscriptions')
-    .select('organization_id, trial_ends_at')
+    .select('organization_id, trial_ends_at, pending_plan_key')
     .eq('status', 'trialing')
     .not('trial_ends_at', 'is', null);
 
@@ -37,6 +37,8 @@ export async function GET(request: Request) {
     if (left <= 0 && left > -3) kind = 'trial_ended'; // terminou nos últimos dias
     else if (left > 0 && left <= 3) kind = 'trial_ending';
     if (!kind) continue;
+    // Quem já escolheu o plano não precisa do "seu teste está acabando".
+    if (kind === 'trial_ending' && s.pending_plan_key) continue;
 
     // Reserva o aviso antes de enviar: se já existe, não repete.
     const { error: dup } = await admin.from('email_log').insert({ organization_id: orgId, kind, ref });
