@@ -104,9 +104,20 @@ export async function deleteBudgetItem(itemId: string, projectId: string) {
   if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
 
   const supabase = await createClient();
-  const { count } = await supabase.from('invoice_items').select('id', { count: 'exact', head: true }).eq('budget_item_id', itemId);
-  if (count) {
-    return { error: `Este item tem ${count} lançamento(s) em notas fiscais. Para excluir o item, primeiro remova esses lançamentos na lista de notas fiscais.` };
+  // Item usado em nota fiscal não sai: o aviso diz em quais notas ele está.
+  const { data: links } = await supabase.from('invoice_items').select('invoices(supplier_name, invoice_number)').eq('budget_item_id', itemId);
+  if (links?.length) {
+    const names = [
+      ...new Set(
+        links.map((l) => {
+          const nf = l.invoices as unknown as { supplier_name: string; invoice_number: string | null } | null;
+          return nf ? `• ${nf.supplier_name}${nf.invoice_number ? ` (NF ${nf.invoice_number})` : ''}` : '• nota fiscal';
+        })
+      ),
+    ];
+    return {
+      error: `Este item não pode ser excluído porque está em nota fiscal:\n${names.join('\n')}\n\nPara excluir, abra a nota na lista de notas fiscais, toque na lixeira ao lado do item e tente de novo.`,
+    };
   }
   const { data: removed, error } = await supabase.from('budget_items').delete().eq('id', itemId).select('id');
 
