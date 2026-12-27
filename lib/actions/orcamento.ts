@@ -4,6 +4,7 @@ import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
+import { requiredAmount } from '@/lib/utils/required-amount';
 import { z } from 'zod';
 
 const NO_PERMISSION =
@@ -14,8 +15,8 @@ const budgetItemSchema = z.object({
   item_name: z.string().min(1, 'Nome do item é obrigatório'),
   category: z.string().min(1, 'Selecione a categoria'),
   unit: z.string().optional(),
-  quantity_planned: z.coerce.number().min(0),
-  unit_value_planned: z.coerce.number().min(0),
+  quantity_planned: requiredAmount(999_999_999),
+  unit_value_planned: requiredAmount(),
   notes: z.string().optional(),
 });
 
@@ -55,8 +56,8 @@ const updateItemSchema = z.object({
   item_name: z.string().min(1, 'Nome do item é obrigatório'),
   category: z.string().min(1, 'Selecione a categoria'),
   unit: z.string().optional(),
-  quantity_planned: z.coerce.number().min(0),
-  unit_value_planned: z.coerce.number().min(0),
+  quantity_planned: requiredAmount(999_999_999),
+  unit_value_planned: requiredAmount(),
 });
 
 // Edita os dados PLANEJADOS do item (nome, categoria, quantidade/valor
@@ -103,6 +104,10 @@ export async function deleteBudgetItem(itemId: string, projectId: string) {
   if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
 
   const supabase = await createClient();
+  const { count } = await supabase.from('invoice_items').select('id', { count: 'exact', head: true }).eq('budget_item_id', itemId);
+  if (count) {
+    return { error: `Este item tem ${count} lançamento(s) em notas fiscais. Para excluir o item, primeiro remova esses lançamentos na lista de notas fiscais.` };
+  }
   const { data: removed, error } = await supabase.from('budget_items').delete().eq('id', itemId).select('id');
 
   if (error) {

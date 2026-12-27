@@ -4,6 +4,7 @@ import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { requiredAmount } from '@/lib/utils/required-amount';
 import { z } from 'zod';
 import { checkLimit, requireFeature } from '@/lib/billing/entitlements';
 
@@ -22,7 +23,7 @@ const projectBaseSchema = z.object({
   signature_date: z.string().optional(),
   start_date: z.string().optional(),
   end_date: z.string().optional(),
-  approved_value: z.coerce.number().min(0).max(9_999_999_999),
+  approved_value: requiredAmount(),
   counterpart_value: z.coerce.number().min(0).max(9_999_999_999).default(0),
   year: z.coerce.number().int().min(2000, 'Ano inválido').max(2100, 'Ano inválido'),
   notes: z.string().max(5000).optional(),

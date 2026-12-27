@@ -3,7 +3,8 @@
 import { MaskedInput } from '@/components/ui/masked-input';
 
 import { useActionState, useState } from 'react';
-import { BRAND_PRESETS, DEFAULT_BRAND, isReadableBrand } from '@/lib/utils/color';
+import { DEFAULT_BRAND } from '@/lib/utils/color';
+import { BrandColorPicker } from '@/components/configuracoes/brand-color-picker';
 import { updateOrganizationSettings, type UserFormState } from '@/lib/actions/configuracoes';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
 
@@ -21,7 +22,7 @@ type OrgSettings = {
 export function OrganizationPanel({ settings, brandColorEnabled = true }: { settings: OrgSettings; brandColorEnabled?: boolean }) {
   const [state, formAction, pending] = useActionState<UserFormState, FormData>(updateOrganizationSettings, {});
   const logoUrl = getPublicLogoUrl(settings?.logo_path ?? null);
-  const [color, setColor] = useState(settings?.brand_color ?? DEFAULT_BRAND);
+  const [color, setColor] = useState<string | null>(settings?.brand_color ?? null);
 
   return (
     <form action={formAction} className="rounded-2xl border border-gray-200 bg-white p-5">
@@ -88,32 +89,8 @@ export function OrganizationPanel({ settings, brandColorEnabled = true }: { sett
         ) : (
         <div className="col-span-2">
           <p className="mb-1 text-xs font-medium text-gray-600">Cor da sua marca</p>
-          <div className="flex flex-wrap items-center gap-2">
-            {BRAND_PRESETS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setColor(c)}
-                aria-label={`Usar a cor ${c}`}
-                aria-pressed={color.toLowerCase() === c.toLowerCase()}
-                className={`h-8 w-8 rounded-full border-2 ${color.toLowerCase() === c.toLowerCase() ? 'border-gray-900' : 'border-white ring-1 ring-gray-200'}`}
-                style={{ backgroundColor: c }}
-              />
-            ))}
-            <label className="ml-1 flex items-center gap-2 text-xs text-gray-500">
-              ou escolha outra
-              <input type="color" value={color} onChange={(e) => setColor(e.target.value)} aria-label="Escolher outra cor" className="h-8 w-10 cursor-pointer rounded border border-gray-300" />
-            </label>
-            <input type="hidden" name="brand_color" value={color} />
-          </div>
-          <div className="mt-2 flex items-center gap-3">
-            <span className="rounded-md px-3 py-1.5 text-xs font-medium text-white" style={{ backgroundColor: color }}>
-              Botão de exemplo
-            </span>
-            {!isReadableBrand(color) && (
-              <span className="text-xs text-status-danger">Cor clara demais para botões com texto branco.</span>
-            )}
-          </div>
+          <BrandColorPicker color={color ?? DEFAULT_BRAND} onChange={setColor} />
+          {color && <input type="hidden" name="brand_color" value={color} />}
           <p className="mt-1 text-xs text-gray-400">Aparece nos botões, links, destaques e na tela de login da sua instituição.</p>
         </div>
         )}

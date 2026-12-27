@@ -4,9 +4,9 @@
 
 /* Cor da marca padrão (cada instituição pode trocar em Configurações). */
 :root {
-  --brand: 59 130 246;
-  --brand-dark: 47 106 214;
-  --brand-50: 234 241 254;
+  --brand: 59 51 214;
+  --brand-dark: 48 42 175;
+  --brand-50: 237 237 251;
 }
 
 /* ===== Ajustes para funcionar bem no Safari do iPhone/iOS ===== */

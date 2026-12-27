@@ -110,21 +110,21 @@ export async function getSupplierDocumentDownloadUrl(filePath: string): Promise<
   return data.signedUrl;
 }
 
-export async function deleteSupplierDocument(documentId: string, filePath: string, projectId: string) {
+export async function deleteSupplierDocument(documentId: string, _filePath: string, projectId: string) {
   if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
 
   const supabase = await createClient();
 
-  const { error: storageError } = await supabase.storage.from(BUCKET).remove([filePath]);
-  if (storageError) {
-    return { error: `Erro ao remover arquivo: ${friendlyError(storageError)}` };
-  }
-
-  const { data: removed, error: dbError } = await supabase.from('supplier_documents').delete().eq('id', documentId).select('id');
-  if (dbError) {
-    return { error: `Erro ao remover registro: ${friendlyError(dbError)}` };
-  }
+  // Primeiro o registro, depois o arquivo: se o banco recusar, nada se perde.
+  const { data: removed, error: dbError } = await supabase.from('supplier_documents').delete().eq('id', documentId).select('id, file_path');
+  if (dbError) return { error: `Erro ao remover registro: ${friendlyError(dbError)}` };
   if (!removed || removed.length === 0) return { error: NO_PERMISSION };
+
+  const storedPath = removed[0].file_path as string | null;
+  if (storedPath) {
+    const { error: storageError } = await supabase.storage.from(BUCKET).remove([storedPath]);
+    if (storageError) console.error('[excluir] arquivo não removido', storedPath, storageError.message);
+  }
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Documento removido.' };

@@ -5,6 +5,7 @@ import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
 import { getOrganizationSettings } from '@/lib/actions/configuracoes';
 import { getPublicLogoUrl } from '@/lib/utils/logo';
 import { getEntitlements } from '@/lib/billing/entitlements';
+import { hasFeature } from '@/lib/billing/features';
 import { currentOwnerEmail } from '@/lib/auth/owner';
 import { getCurrentProfile, getCurrentUser } from '@/lib/data/request';
 import { BillingBanner } from '@/components/billing/billing-banner';
@@ -57,7 +58,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <span className="truncate text-sm font-semibold text-white">{companyName}</span>
       </header>
       <OfflineSync />
-      <OnboardingWizard show={showOnboarding} settings={orgSettings ?? null} />
+      <OnboardingWizard show={showOnboarding} settings={orgSettings ?? null} brandColorEnabled={hasFeature(entitlements, 'brand_color')} />
       <main className="min-w-0 flex-1 overflow-x-clip p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(3.75rem+env(safe-area-inset-top))] md:p-8 md:pb-8">
         <BillingBanner e={entitlements} isAdmin={profile?.role === 'admin'} />
         {children}

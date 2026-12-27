@@ -60,7 +60,7 @@ export function CurrencyInput({
         placeholder={placeholder}
         className={`pl-8 ${className ?? ''}`}
       />
-      {name && <input type="hidden" name={name} value={value === '' ? '0' : value} />}
+      {name && <input type="hidden" name={name} value={value} />}
     </div>
   );
 }

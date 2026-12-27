@@ -165,8 +165,8 @@ function BudgetItemRow({
   const [name, setName] = useState(item.item_name);
   const [category, setCategory] = useState(item.category);
   const [unit, setUnit] = useState(item.unit ?? '');
-  const [qtyPlanned, setQtyPlanned] = useState(item.quantity_planned);
-  const [unitValuePlanned, setUnitValuePlanned] = useState(item.unit_value_planned);
+  const [qtyPlanned, setQtyPlanned] = useState(String(item.quantity_planned));
+  const [unitValuePlanned, setUnitValuePlanned] = useState(String(item.unit_value_planned));
 
   if (editing && !readOnly) {
     return (
@@ -199,14 +199,14 @@ function BudgetItemRow({
             type="number"
             step="0.01"
             value={qtyPlanned}
-            onChange={(e) => setQtyPlanned(Number(e.target.value))}
+            onChange={(e) => setQtyPlanned(e.target.value)}
             className="w-16 rounded border border-gray-300 px-1 py-0.5 text-right text-xs"
           />
         </td>
         <td data-label="Valor unitário previsto" className="px-4 py-2 text-right">
           <CurrencyInput
-            value={String(unitValuePlanned)}
-            onChange={(v) => setUnitValuePlanned(Number(v) || 0)}
+            value={unitValuePlanned}
+            onChange={setUnitValuePlanned}
             className="w-24 rounded border border-gray-300 py-0.5 pr-1 text-right text-xs"
           />
         </td>
@@ -217,7 +217,10 @@ function BudgetItemRow({
             <button
               type="button"
               disabled={disabled}
-              onClick={() => onSave({ item_name: name, category, unit, quantity_planned: qtyPlanned, unit_value_planned: unitValuePlanned })}
+              onClick={() => {
+                if (qtyPlanned === '' || unitValuePlanned === '') return alert('Preencha a quantidade e o valor. Se for zero, digite 0.');
+                onSave({ item_name: name, category, unit, quantity_planned: Number(qtyPlanned), unit_value_planned: Number(unitValuePlanned) });
+              }}
               className="text-status-ok hover:opacity-70"
               title="Salvar"
             >

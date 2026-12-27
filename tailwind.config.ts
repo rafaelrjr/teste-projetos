@@ -15,7 +15,7 @@ const config: Config = {
           muted: '#8B96AA',
         },
         // Cor da marca da instituição: vem de variáveis CSS definidas no layout
-        // (Configurações > Dados da instituição). Padrão: azul.
+        // (Configurações > Dados da instituição). Padrão: índigo.
         brand: {
           DEFAULT: 'rgb(var(--brand) / <alpha-value>)',
           dark: 'rgb(var(--brand-dark) / <alpha-value>)',
@@ -28,8 +28,8 @@ const config: Config = {
           'warn-50': '#FCF3DF',
           danger: '#E5484D',  // vermelho — pendente/urgente
           'danger-50': '#FCEAEA',
-          info: '#3B82F6',    // azul — informativo (mesmo tom do brand)
-          'info-50': '#EAF1FE',
+          info: '#3B33D6',    // índigo — informativo (mesmo tom do brand)
+          'info-50': '#EDEDFB',
         },
       },
       backgroundImage: {

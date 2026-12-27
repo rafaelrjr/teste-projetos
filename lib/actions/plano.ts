@@ -1,5 +1,6 @@
 'use server';
 
+import { requiredAmount } from '@/lib/utils/required-amount';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
@@ -142,7 +143,7 @@ const disbSchema = z.object({
   project_id: z.string().uuid(),
   year: z.coerce.number().int().min(2000).max(2100),
   month: z.coerce.number().int().min(1).max(12),
-  value_grantor: decimal(9_999_999_999),
+  value_grantor: requiredAmount(),
   value_counterpart: decimal(9_999_999_999),
 });
 

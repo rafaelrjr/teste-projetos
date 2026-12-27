@@ -31,6 +31,10 @@ export function InvoiceForm({
 
   const [state, formAction, pending] = useActionState<InvoiceFormState, FormData>(
     async (prevState, formData) => {
+      // Linha preenchida pela metade: avisa, em vez de ignorar o item sem dizer nada.
+      if (itemRows.some((r) => (r.budget_item_id || r.unit_value) && !(r.budget_item_id && r.quantity && r.unit_value))) {
+        return { error: 'Há um item incompleto: escolha o item e informe quantidade e valor, ou remova a linha.' };
+      }
       const items: InvoiceItemInput[] = itemRows
         .filter((r) => r.budget_item_id && r.quantity && r.unit_value)
         .map((r) => ({

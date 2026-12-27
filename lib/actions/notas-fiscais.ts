@@ -4,6 +4,7 @@ import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
+import { requiredAmount } from '@/lib/utils/required-amount';
 import { z } from 'zod';
 import { checkStorage } from '@/lib/billing/entitlements';
 
@@ -109,7 +110,7 @@ const invoiceSchema = z.object({
   supplier_document: z.string().optional(),
   invoice_number: z.string().optional(),
   issue_date: z.string().optional(),
-  value: z.coerce.number().min(0).max(9_999_999_999),
+  value: requiredAmount(),
   notes: z.string().optional(),
 });
 

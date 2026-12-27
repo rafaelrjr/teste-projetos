@@ -1,6 +1,6 @@
 // Cor da marca: valida o hex e gera as variações usadas pelo visual do sistema.
-export const DEFAULT_BRAND = '#3B82F6';
-export const BRAND_PRESETS = ['#3B82F6', '#0F766E', '#7C3AED', '#C2410C', '#BE185D', '#15803D', '#1D4ED8', '#B45309'];
+export const DEFAULT_BRAND = '#3B33D6';
+export const BRAND_PRESETS = ['#3B33D6', '#0F766E', '#7C3AED', '#C2410C', '#BE185D', '#15803D', '#1D4ED8', '#B45309'];
 
 export function isHexColor(v: unknown): v is string {
   return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);

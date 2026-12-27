@@ -6,6 +6,8 @@ import { ImagePlus, Rocket } from 'lucide-react';
 import { updateOrganizationSettings, type UserFormState } from '@/lib/actions/configuracoes';
 import { WizardModal, HelpField } from '@/components/ui/wizard-modal';
 import { PRODUCT_NAME } from '@/lib/product';
+import { BrandColorPicker } from '@/components/configuracoes/brand-color-picker';
+import { DEFAULT_BRAND, isReadableBrand } from '@/lib/utils/color';
 
 type Settings = {
   company_name: string;
@@ -14,6 +16,7 @@ type Settings = {
   phone: string | null;
   email: string | null;
   about: string | null;
+  brand_color?: string | null;
 } | null;
 
 const TOTAL = 5;
@@ -24,7 +27,7 @@ const input = 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:
 
 // Tela sobreposta que guia o administrador na primeira configuração da
 // instituição. Aparece até ser concluída; "Fazer depois" a esconde só nesta sessão.
-export function OnboardingWizard({ show, settings }: { show: boolean; settings: Settings }) {
+export function OnboardingWizard({ show, settings, brandColorEnabled }: { show: boolean; settings: Settings; brandColorEnabled: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(show);
   const [snoozed, setSnoozed] = useState(false);
@@ -41,6 +44,8 @@ export function OnboardingWizard({ show, settings }: { show: boolean; settings: 
   const [email, setEmail] = useState(settings?.email ?? '');
   const [address, setAddress] = useState(settings?.address ?? '');
   const [about, setAbout] = useState(settings?.about ?? '');
+  // null = não escolheu; fica a cor padrão.
+  const [color, setColor] = useState<string | null>(settings?.brand_color ?? null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -79,6 +84,7 @@ export function OnboardingWizard({ show, settings }: { show: boolean; settings: 
       if (!name.trim()) return setLocalError('Informe o nome da instituição para continuar.');
       if (cnpj && cnpj.replace(/\D/g, '').length !== 14) return setLocalError('O CNPJ precisa ter 14 números.');
     }
+    if (step === 3 && color && !isReadableBrand(color)) return setLocalError('Essa cor é clara demais. Escolha uma mais escura para continuar.');
     setStep((s) => Math.min(s + 1, TOTAL - 1));
   }
 
@@ -87,7 +93,7 @@ export function OnboardingWizard({ show, settings }: { show: boolean; settings: 
     setStep((s) => Math.max(s - 1, 0));
   }
 
-  const titles = ['Bem-vindo', 'Sua instituição', 'Contato e endereço', 'Logo e apresentação', 'Conferir e concluir'];
+  const titles = ['Bem-vindo', 'Sua instituição', 'Contato e endereço', brandColorEnabled ? 'Logo, cor e apresentação' : 'Logo e apresentação', 'Conferir e concluir'];
 
   if (done) {
     return (
@@ -193,7 +199,7 @@ export function OnboardingWizard({ show, settings }: { show: boolean; settings: 
           <ul className="space-y-1.5 text-sm text-gray-600">
             <li>1. Nome e CNPJ</li>
             <li>2. Telefone, e-mail e endereço</li>
-            <li>3. Logo (opcional) e uma frase sobre vocês</li>
+            <li>3. Logo{brandColorEnabled ? ', cor da marca' : ''} (opcional) e uma frase sobre vocês</li>
           </ul>
         </div>
 
@@ -266,6 +272,16 @@ export function OnboardingWizard({ show, settings }: { show: boolean; settings: 
               />
             </div>
           </HelpField>
+          {brandColorEnabled && (
+            <div>
+              <p className="text-sm font-medium text-gray-700">
+                Cor da sua marca <span className="font-normal text-gray-400">(opcional)</span>
+              </p>
+              <p className="mb-2 text-xs text-gray-500">Aparece nos botões, nos destaques e na tela de login. Dá para mudar depois em Configurações.</p>
+              <BrandColorPicker color={color ?? DEFAULT_BRAND} onChange={setColor} />
+              {color && <input type="hidden" name="brand_color" value={color} />}
+            </div>
+          )}
           <HelpField
             label="Sobre a instituição"
             optional
@@ -294,6 +310,12 @@ export function OnboardingWizard({ show, settings }: { show: boolean; settings: 
               </div>
             ))}
           </dl>
+          {brandColorEnabled && (
+            <p className="flex items-center gap-2 text-sm text-gray-600">
+              <span className="h-5 w-5 rounded-full" style={{ backgroundColor: color ?? DEFAULT_BRAND }} />
+              {color ? 'Cor da marca escolhida' : 'Cor padrão'}
+            </p>
+          )}
         </div>
 
         {error && <p className="text-sm text-status-danger">{error}</p>}
