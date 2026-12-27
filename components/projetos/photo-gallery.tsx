@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useTransition } from 'react';
 import { Trash2, Pencil, Check, X, Download, Loader2 } from 'lucide-react';
-import { deleteProjectPhoto, updatePhotoRelatedItems, getPhotoDownloadUrls } from '@/lib/actions/fotos';
+import { deleteProjectPhoto, updatePhotoRelatedItems, getPhotoDownloadUrls, getPhotoInvoiceNames } from '@/lib/actions/fotos';
 import { downloadFilesAsZip } from '@/lib/utils/download-files';
 import type { ProjectPhotoWithUrl, BudgetItem } from '@/lib/types/projeto';
 
@@ -93,8 +93,13 @@ export function PhotoGallery({
   }
 
   function handleDelete(photo: ProjectPhotoWithUrl) {
-    if (!confirm('Remover esta foto?')) return;
     startTransition(async () => {
+      // Foto de item com nota fiscal serve de comprovação: avisa antes.
+      const notes = await getPhotoInvoiceNames(photo.id).catch(() => [] as string[]);
+      const question = notes.length
+        ? `Esta foto comprova item com nota fiscal:\n${notes.join('\n')}\n\nA foto será apagada de vez. Excluir mesmo assim?`
+        : 'Remover esta foto?';
+      if (!confirm(question)) return;
       const result = await deleteProjectPhoto(photo.id, photo.file_path, projectId);
       if (result.error) {
         alert(result.error);

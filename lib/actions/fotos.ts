@@ -123,6 +123,20 @@ export async function updatePhotoFrame(photoId: string, x: number, y: number, zo
   return { message: 'Enquadramento salvo.' };
 }
 
+// Notas fiscais dos itens ligados à foto, para avisar antes de excluir.
+export async function getPhotoInvoiceNames(photoId: string): Promise<string[]> {
+  const supabase = await createClient();
+  const { data: photo } = await supabase.from('project_photos').select('budget_item_ids').eq('id', photoId).maybeSingle();
+  const ids = (photo?.budget_item_ids ?? []) as string[];
+  if (ids.length === 0) return [];
+  const { data: links } = await supabase.from('invoice_items').select('invoices(supplier_name, invoice_number)').in('budget_item_id', ids);
+  const names = (links ?? []).map((l) => {
+    const nf = l.invoices as unknown as { supplier_name: string; invoice_number: string | null } | null;
+    return nf ? `• ${nf.supplier_name}${nf.invoice_number ? ` (NF ${nf.invoice_number})` : ''}` : '• nota fiscal';
+  });
+  return [...new Set(names)];
+}
+
 export async function deleteProjectPhoto(photoId: string, _filePath: string, projectId: string) {
   if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
 
