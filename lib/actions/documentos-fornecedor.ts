@@ -48,6 +48,7 @@ export async function uploadSupplierDocument(
   const docType = formData.get('doc_type') as string;
   const notes = (formData.get('notes') as string) || null;
   const file = formData.get('file') as File | null;
+  const expiresAt = (formData.get('expires_at') as string) || '';
 
   if (!projectId || !docType) {
     return { error: 'Dados obrigatórios ausentes.' };
@@ -64,6 +65,8 @@ export async function uploadSupplierDocument(
   if (!ALLOWED_TYPES.includes(file.type)) {
     return { error: 'Tipo de arquivo não permitido. Use PDF, imagem (JPG/PNG/WEBP) ou Word.' };
   }
+
+  if (expiresAt && !/^\d{4}-\d{2}-\d{2}$/.test(expiresAt)) return { error: 'Data de validade inválida.' };
 
   const storageCheck = await checkStorage(file.size);
   if (storageCheck.error) return { error: storageCheck.error };
@@ -92,6 +95,7 @@ export async function uploadSupplierDocument(
     file_name: file.name,
     file_path: filePath,
     notes,
+    ...(expiresAt ? { expires_at: expiresAt } : {}),
   });
 
   if (dbError) {
@@ -101,6 +105,24 @@ export async function uploadSupplierDocument(
 
   revalidatePath(`/projetos/${projectId}`);
   return { message: 'Documento anexado com sucesso.' };
+}
+
+export async function setSupplierDocumentExpiry(documentId: string, expiresAt: string, projectId: string) {
+  if (!(await currentUserIsStaff())) return { error: NO_PERMISSION };
+  if (expiresAt && !/^\d{4}-\d{2}-\d{2}$/.test(expiresAt)) return { error: 'Data de validade inválida.' };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('supplier_documents')
+    .update({ expires_at: expiresAt || null })
+    .eq('id', documentId)
+    .select('id');
+  if (error) return { error: `Erro ao salvar a validade: ${friendlyError(error)}` };
+  if (!data || data.length === 0) return { error: NO_PERMISSION };
+
+  revalidatePath(`/projetos/${projectId}`);
+  revalidatePath('/dashboard');
+  return { message: 'Validade salva.' };
 }
 
 export async function getSupplierDocumentDownloadUrl(filePath: string): Promise<string | null> {

@@ -111,6 +111,7 @@ export type SupplierDocument = {
   file_name: string;
   file_path: string;
   notes: string | null;
+  expires_at?: string | null; // validade da certidão (opcional)
   uploaded_at: string;
 };
 

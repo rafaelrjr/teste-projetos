@@ -16,6 +16,7 @@ function describeKey(key: string, budgetItems: BudgetItem[]): string {
     return `Foto de comprovação — ${item?.item_name ?? 'item removido'}`;
   }
   if (key.startsWith('pag-')) return 'Pagamento pendente de uma nota fiscal';
+  if (key.startsWith('cert-')) return 'Certidão de fornecedor vencendo';
   if (key.startsWith('req-')) return 'Requisito do edital pendente';
   return key;
 }

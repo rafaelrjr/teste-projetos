@@ -4,6 +4,7 @@ import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
+import { CERT_WARNING_DAYS, expiryText, latestCertificates, todayInBrazil } from '@/lib/alerts/certificates';
 
 const NO_PERMISSION =
   'Seu perfil não permite alterar este projeto. Peça ao administrador ou gestor da sua instituição.';
@@ -144,6 +145,25 @@ export async function getProjectChecklist(projectId: string): Promise<Pendency[]
     }
   }
 
+  // Certidões de fornecedores vencendo (sem a coluna no banco, a consulta falha e nada aparece)
+  if (isActive) {
+    const { data: certs } = await supabase
+      .from('supplier_documents')
+      .select('id, project_id, supplier_name, doc_type, expires_at')
+      .eq('project_id', projectId)
+      .not('expires_at', 'is', null);
+    for (const c of latestCertificates(certs ?? [])) {
+      const days = daysUntil(c.expires_at as string);
+      if (days > CERT_WARNING_DAYS) continue;
+      pendencies.push({
+        id: `cert-${c.id}-${c.expires_at}`,
+        severity: days <= 0 ? 'urgente' : 'atencao',
+        projectId,
+        description: `Certidão de ${c.supplier_name} ${expiryText(todayInBrazil(), c.expires_at as string)}`,
+      });
+    }
+  }
+
   // Requisitos do edital marcados como pendentes
   for (const req of requirements ?? []) {
     if (req.status === 'pendente') {
@@ -214,6 +234,23 @@ export async function getGlobalPendencies(limit = 6): Promise<Pendency[]> {
       projectId: inv.project_id,
       projectCode: (inv.projects as unknown as { code: string } | null)?.code,
       description: `NF de ${inv.supplier_name} aguardando pagamento`,
+    });
+  }
+
+  const activeById = new Map(activeProjects.map((p) => [p.id, p.code]));
+  const { data: certs } = await supabase
+    .from('supplier_documents')
+    .select('id, project_id, supplier_name, doc_type, expires_at')
+    .not('expires_at', 'is', null);
+  for (const c of latestCertificates(certs ?? [])) {
+    const days = daysUntil(c.expires_at as string);
+    if (days > CERT_WARNING_DAYS || !activeById.has(c.project_id)) continue;
+    pendencies.push({
+      id: `cert-${c.id}-${c.expires_at}`,
+      severity: days <= 0 ? 'urgente' : 'atencao',
+      projectId: c.project_id,
+      projectCode: activeById.get(c.project_id),
+      description: `Certidão de ${c.supplier_name} ${expiryText(todayInBrazil(), c.expires_at as string)}`,
     });
   }
 

@@ -2,8 +2,10 @@
 
 import { useState, useEffect, useTransition } from 'react';
 import { FileText, Download, Trash2 } from 'lucide-react';
-import { getSupplierDocumentDownloadUrl, deleteSupplierDocument } from '@/lib/actions/documentos-fornecedor';
+import { getSupplierDocumentDownloadUrl, deleteSupplierDocument, setSupplierDocumentExpiry } from '@/lib/actions/documentos-fornecedor';
 import type { SupplierDocument, BudgetItem } from '@/lib/types/projeto';
+import { CERT_WARNING_DAYS, expiryText, todayInBrazil } from '@/lib/alerts/certificates';
+import { daysBetween } from '@/lib/alerts/rules';
 
 export function SupplierDocumentList({
   documents,
@@ -34,6 +36,15 @@ export function SupplierDocumentList({
     } else {
       alert('Não foi possível gerar o link de download. Tente novamente.');
     }
+  }
+
+  function saveExpiry(doc: SupplierDocument, value: string) {
+    if (value === (doc.expires_at ?? '')) return;
+    startTransition(async () => {
+      const result = await setSupplierDocumentExpiry(doc.id, value, projectId);
+      if (result.error) alert(result.error);
+      else setItems((prev) => prev.map((d) => (d.id === doc.id ? { ...d, expires_at: value || null } : d)));
+    });
   }
 
   function handleDelete(doc: SupplierDocument) {
@@ -83,6 +94,26 @@ export function SupplierDocumentList({
                         ? `Referente a: ${itemNameById.get(doc.budget_item_id)}`
                         : doc.notes || null}
                     </p>
+                    {doc.doc_type !== 'orcamento' && (!readOnly || doc.expires_at) && (
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
+                        <span>Validade:</span>
+                        {readOnly ? (
+                          <span>{doc.expires_at?.split('-').reverse().join('/')}</span>
+                        ) : (
+                          <input
+                            type="date"
+                            aria-label={`Validade de ${doc.file_name}`}
+                            defaultValue={doc.expires_at ?? ''}
+                            // Salva ao sair do campo, para não gravar a cada número digitado.
+                            onBlur={(e) => saveExpiry(doc, e.target.value)}
+                            className="rounded-md border border-gray-200 bg-white px-1.5 py-1 text-xs"
+                          />
+                        )}
+                        {doc.expires_at && daysBetween(todayInBrazil(), doc.expires_at) <= CERT_WARNING_DAYS && (
+                          <span className="font-semibold text-status-danger">{expiryText(todayInBrazil(), doc.expires_at)}</span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 

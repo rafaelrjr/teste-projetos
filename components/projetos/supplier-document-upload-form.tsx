@@ -13,6 +13,7 @@ type PendingFile = {
   docType: string;
   supplierName: string;
   budgetItemId: string;
+  expiresAt: string;
 };
 
 function formatSize(bytes: number) {
@@ -47,6 +48,7 @@ export function SupplierDocumentUploadForm({
       docType: typeOptions.some((o) => o.value === 'orcamento') ? 'orcamento' : typeOptions[0]?.value ?? '',
       supplierName: defaultSupplierName,
       budgetItemId: '',
+      expiresAt: '',
     }));
 
     setPending((prev) => [...prev, ...newEntries]);
@@ -101,6 +103,7 @@ export function SupplierDocumentUploadForm({
         if (entry.docType === 'orcamento' && entry.budgetItemId) {
           formData.set('budget_item_id', entry.budgetItemId);
         }
+        if (entry.docType !== 'orcamento' && entry.expiresAt) formData.set('expires_at', entry.expiresAt);
         formData.set('file', fileToSend);
 
         const result = await uploadSupplierDocument({}, formData);
@@ -217,7 +220,17 @@ export function SupplierDocumentUploadForm({
                   ))}
                 </select>
               ) : (
-                <div />
+                <label className="flex items-center gap-1.5 text-[11px] text-gray-500">
+                  Validade
+                  <input
+                    type="date"
+                    aria-label="Validade (opcional)"
+                    value={entry.expiresAt}
+                    onChange={(e) => updateEntry(entry.key, { expiresAt: e.target.value })}
+                    disabled={sending}
+                    className="w-full min-w-0 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-xs"
+                  />
+                </label>
               )}
 
               <input

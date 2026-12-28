@@ -2,6 +2,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { notifyOrgAdmins, orgCompanyName } from '@/lib/email/notify';
 import { alertsMail } from '@/lib/email/templates';
 import { daysBetween, deadlineThreshold, isMonday, plural } from './rules';
+import { certificateMark, expiryText, latestCertificates } from './certificates';
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -57,6 +58,20 @@ async function alertOrganization(admin: Admin, orgId: string, today: string): Pr
     const days = daysBetween(today, p.end_date);
     const when = days > 0 ? `termina em ${plural(days, 'dia', 'dias')}` : days === 0 ? 'termina hoje' : `terminou há ${plural(-days, 'dia', 'dias')}`;
     deadlines.push(`${name(p)}: a vigência ${when}.`);
+  }
+
+  const { data: certs } = await admin
+    .from('supplier_documents')
+    .select('id, project_id, supplier_name, doc_type, expires_at')
+    .in('project_id', active.map((p) => p.id))
+    .not('expires_at', 'is', null);
+  for (const c of latestCertificates(certs ?? [])) {
+    const expires = c.expires_at as string;
+    const mark = certificateMark(today, expires);
+    const p = active.find((x) => x.id === c.project_id);
+    if (mark === null || !p || hidden.has(`${p.id}:cert-${c.id}-${expires}`)) continue;
+    if (!(await reserve('certidao', `${c.id}:${expires}:${mark}`))) continue;
+    deadlines.push(`${name(p)}: certidão de ${c.supplier_name} ${expiryText(today, expires)}.`);
   }
 
   const summary: string[] = [];

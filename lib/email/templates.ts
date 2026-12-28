@@ -124,7 +124,7 @@ export function alertsMail(o: { company: string; deadlines: string[]; summary: s
   if (o.deadlines.length) paragraphs.push('<b>Prazos</b>', ...o.deadlines.map((d) => `• ${esc(d)}`));
   if (o.summary.length) paragraphs.push('<b>Resumo da semana</b>', ...o.summary.map((d) => `• ${esc(d)}`));
   return build(
-    o.deadlines.length ? `${PRODUCT_NAME}: prazo de projeto chegando` : `${PRODUCT_NAME}: pendências da semana`,
+    o.deadlines.length ? `${PRODUCT_NAME}: prazo chegando` : `${PRODUCT_NAME}: pendências da semana`,
     o.deadlines.length ? 'Atenção aos prazos' : 'O que está pendente',
     paragraphs,
     { label: 'Ver no sistema', url: `${siteUrl()}/dashboard` },
