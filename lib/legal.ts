@@ -1,6 +1,6 @@
 // Versão vigente dos textos legais. Ao mudar os textos, mude a versão:
 // o aceite de cada pessoa fica gravado junto com a versão que ela aceitou.
-export const LEGAL_VERSION = '2026-12-19';
+export const LEGAL_VERSION = '2026-12-28';
 
 // Cadastro público de instituições: só abre quando SIGNUP_ENABLED=true.
 export const signupEnabled = () => process.env.SIGNUP_ENABLED === 'true';

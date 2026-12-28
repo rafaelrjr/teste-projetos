@@ -54,8 +54,10 @@ export default function PrivacidadePage() {
       <section>
         <h2>6. Por quanto tempo guardamos</h2>
         <p>
-          Enquanto a conta existir. Ao cancelar, o Cliente pode exportar os dados e pedir a exclusão; após o pedido, apagamos os
-          dados em prazo razoável, exceto o que a lei exigir que guardemos (por exemplo, registros fiscais de cobrança).
+          Enquanto a conta estiver ativa. Se o teste terminar sem contratação ou a assinatura ficar inativa, guardamos os dados
+          por 90 dias, avisamos os administradores por e-mail e depois podemos excluí-los de forma definitiva, incluindo
+          arquivos e backups. O Cliente também pode pedir a exclusão antes disso. Mantemos apenas o que a lei exigir (por
+          exemplo, registros fiscais de cobrança) e um registro de que a exclusão foi feita (nome e CNPJ da instituição e data).
         </p>
       </section>
       <section>

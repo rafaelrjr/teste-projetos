@@ -9,6 +9,7 @@ import { hasFeature } from '@/lib/billing/features';
 import { currentOwnerEmail } from '@/lib/auth/owner';
 import { getCurrentProfile, getCurrentUser } from '@/lib/data/request';
 import { BillingBanner } from '@/components/billing/billing-banner';
+import { brDate, deletionDate } from '@/lib/billing/retention';
 import { OnboardingWizard } from '@/components/configuracoes/onboarding-wizard';
 import { PRODUCT_NAME } from '@/lib/product';
 import { OfflineSync } from '@/components/pwa/offline-sync';
@@ -26,6 +27,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
     getEntitlements(),
     currentOwnerEmail(),
   ]);
+  // Em modo consulta: mostra a data a partir da qual os dados podem ser excluídos.
+  let deleteOn: string | null = null;
+  if (entitlements && !entitlements.can_write) {
+    const supabase = await createClient();
+    const { data: org } = await supabase.from('organizations').select('inactive_since, retention_final_at').limit(1).maybeSingle();
+    if (org?.inactive_since) deleteOn = brDate(deletionDate(org.inactive_since, org.retention_final_at));
+  }
   const isOwner = Boolean(ownerEmail);
   const logoUrl = getPublicLogoUrl(orgSettings?.logo_path ?? null);
   const companyName = orgSettings?.company_name ?? PRODUCT_NAME;
@@ -60,7 +68,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <OfflineSync />
       <OnboardingWizard show={showOnboarding} settings={orgSettings ?? null} brandColorEnabled={hasFeature(entitlements, 'brand_color')} />
       <main className="min-w-0 flex-1 overflow-x-clip p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(3.75rem+env(safe-area-inset-top))] md:p-8 md:pb-8">
-        <BillingBanner e={entitlements} isAdmin={profile?.role === 'admin'} />
+        <BillingBanner e={entitlements} isAdmin={profile?.role === 'admin'} deleteOn={deleteOn} />
         {children}
       </main>
     </div>

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendDeadlineAlerts } from '@/lib/alerts/send';
+import { runRetention } from '@/lib/billing/retention-run';
 import { notifyOrgAdmins, orgCompanyName } from '@/lib/email/notify';
 import { trialEndingMail, trialEndedMail } from '@/lib/email/templates';
 
@@ -54,5 +55,6 @@ export async function GET(request: Request) {
     sent++;
   }
   const alerts = await sendDeadlineAlerts();
-  return NextResponse.json({ ok: true, sent, alerts });
+  const retention = await runRetention();
+  return NextResponse.json({ ok: true, sent, alerts, retention });
 }

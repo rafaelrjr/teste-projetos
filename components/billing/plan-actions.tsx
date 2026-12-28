@@ -33,7 +33,7 @@ export function CancelButton() {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
   function go() {
-    if (!window.confirm('Cancelar a assinatura? O acesso completo continua até o fim do período já pago e seus dados ficam guardados.')) return;
+    if (!window.confirm('Cancelar a assinatura? O acesso completo continua até o fim do período já pago e depois seus dados são guardados por 90 dias antes de serem excluídos.')) return;
     start(async () => {
       const r = await cancelSubscriptionAction();
       setMsg(r.error ?? r.message ?? null);

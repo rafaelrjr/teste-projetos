@@ -61,6 +61,30 @@ export function welcomeMail(o: { name: string; company: string }): Mail {
   );
 }
 
+// Aviso de exclusão: não depende da opção "avisos por e-mail" da instituição.
+export function retentionMail(o: { company: string; date: string; final: boolean }): Mail {
+  return build(
+    o.final ? `Último aviso: seus dados serão excluídos em ${o.date}` : `Salve seus dados: exclusão a partir de ${o.date}`,
+    o.final ? 'Último aviso antes da exclusão' : 'Salve seus dados',
+    [
+      `<b>${esc(o.company)}</b> está sem assinatura ativa, em <b>modo consulta</b>.`,
+      `Os dados e arquivos serão guardados até <b>${esc(o.date)}</b>. A partir dessa data serão excluídos de forma definitiva, incluindo os backups.`,
+      'Para salvar: entre como administrador, abra <b>Configurações > Backup</b>, toque em <b>Fazer backup agora</b> e depois em <b>Baixar .zip</b>. Guarde também os relatórios e prestações de contas em PDF.',
+      'Para manter tudo no sistema, basta assinar um plano antes dessa data.',
+    ],
+    { label: 'Salvar meus dados', url: `${siteUrl()}/configuracoes` }
+  );
+}
+
+export function retentionOwnerMail(o: { companies: string[] }): Mail {
+  return build(
+    `${PRODUCT_NAME}: há dados para excluir`,
+    'Prazo de 90 dias encerrado',
+    ['Estas instituições já podem ter os dados excluídos:', ...o.companies.map((c) => `• ${esc(c)}`), 'No painel do dono, seção "Sem assinatura", confira cada uma e confirme a exclusão.'],
+    { label: 'Abrir o painel', url: `${siteUrl()}/dono#exclusao` }
+  );
+}
+
 export function trialEndingMail(o: { company: string; daysLeft: number; endsOn: string }): Mail {
   const days = o.daysLeft === 1 ? '1 dia' : `${o.daysLeft} dias`;
   return build(
@@ -68,7 +92,7 @@ export function trialEndingMail(o: { company: string; daysLeft: number; endsOn: 
     `Seu teste termina em ${days}`,
     [
       `O teste grátis de <b>${esc(o.company)}</b> vai até <b>${esc(o.endsOn)}</b>.`,
-      'Para continuar lançando notas, fotos e gerando documentos, escolha um plano. <b>Nada é apagado</b>: se o teste acabar sem assinatura, o sistema fica só para consulta e seus dados continuam guardados.',
+      'Para continuar lançando notas, fotos e gerando documentos, escolha um plano. Se o teste acabar sem assinatura, o sistema fica só para consulta e seus dados são guardados por 90 dias; depois disso são excluídos.',
     ],
     { label: 'Escolher um plano', url: `${siteUrl()}/configuracoes` }
   );
@@ -80,7 +104,7 @@ export function trialEndedMail(o: { company: string }): Mail {
     'Seu teste terminou, seus dados estão guardados',
     [
       `O teste de <b>${esc(o.company)}</b> acabou. O sistema está em <b>modo consulta</b>: você ainda vê e imprime tudo o que lançou, mas não pode lançar novos dados.`,
-      'Ao assinar um plano, o acesso completo volta na hora.',
+      'Ao assinar um plano, o acesso completo volta na hora. Sem assinatura, os dados são guardados por 90 dias e depois excluídos.',
     ],
     { label: 'Assinar um plano', url: `${siteUrl()}/configuracoes` }
   );
@@ -101,7 +125,7 @@ export function paymentOverdueMail(o: { company: string; graceDays: number }): M
     'Não identificamos o pagamento da assinatura',
     [
       `A cobrança da assinatura de <b>${esc(o.company)}</b> está em atraso. Você tem <b>${o.graceDays} dias</b> para regularizar sem perder nenhuma função.`,
-      'Depois desse prazo o sistema passa ao modo consulta (nada é apagado). Se já pagou, desconsidere: a confirmação pode levar até 1 dia útil.',
+      'Depois desse prazo o sistema passa ao modo consulta e os dados são guardados por 90 dias. Se já pagou, desconsidere: a confirmação pode levar até 1 dia útil.',
     ],
     { label: 'Ver a cobrança', url: `${siteUrl()}/configuracoes` }
   );
@@ -112,7 +136,7 @@ export function subscriptionCanceledMail(o: { company: string }): Mail {
     'Assinatura cancelada',
     'Sua assinatura foi cancelada',
     [
-      `A assinatura de <b>${esc(o.company)}</b> foi cancelada. Seus dados continuam guardados e o sistema fica em modo consulta.`,
+      `A assinatura de <b>${esc(o.company)}</b> foi cancelada. O sistema fica em modo consulta quando o período pago terminar e os dados são guardados por 90 dias; depois disso são excluídos.`,
       'Para voltar, é só assinar de novo quando quiser.',
     ],
     { label: 'Assinar de novo', url: `${siteUrl()}/configuracoes` }

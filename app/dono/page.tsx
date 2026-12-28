@@ -2,6 +2,9 @@ import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireOwnerPage } from '@/lib/auth/owner';
 import { OrgControls } from '@/components/dono/org-controls';
+import { PurgeForm } from '@/components/dono/purge-form';
+import { brDate, canDelete, deletionDate } from '@/lib/billing/retention';
+import { todayInBrazil } from '@/lib/alerts/certificates';
 import { STATUS_LABEL, type SubscriptionStatus } from '@/lib/billing/features';
 import { PRODUCT_NAME } from '@/lib/product';
 
@@ -25,6 +28,14 @@ export default async function DonoPage() {
     admin.from('owner_actions').select('id, owner_email, organization_id, action, details, created_at').order('created_at', { ascending: false }).limit(15),
     admin.from('leads').select('id, name, email, phone, institution, message, created_at').order('created_at', { ascending: false }).limit(50),
   ]);
+
+  // Consulta separada: antes do SQL da retenção as colunas não existem e a seção só não aparece.
+  const { data: inactive } = await admin
+    .from('organizations')
+    .select('id, slug, inactive_since, retention_stage, retention_final_at')
+    .not('inactive_since', 'is', null)
+    .order('inactive_since');
+  const today = todayInBrazil();
 
   const count = (rows: { organization_id: string }[] | null) => {
     const m = new Map<string, number>();
@@ -82,6 +93,29 @@ export default async function DonoPage() {
           ))}
         </div>
         <p className="text-xs text-gray-500">Receita mensal prevista das assinaturas ativas: <strong>{money(mrr)}</strong></p>
+
+        {(inactive ?? []).length > 0 && (
+          <section id="exclusao">
+            <h2 className="mb-2 text-sm font-bold text-gray-900">Sem assinatura: exclusão após 90 dias</h2>
+            <div className="rounded-2xl border border-gray-200 bg-white p-3 text-xs text-gray-600">
+              {(inactive ?? []).map((o) => {
+                const ready = canDelete(o, today);
+                return (
+                  <div key={o.id} className="border-b border-gray-100 py-2 last:border-0">
+                    <p className="font-medium text-gray-900">{nameOf.get(o.id) ?? o.slug}</p>
+                    <p>
+                      Em consulta desde {brDate(o.inactive_since as string)} ·{' '}
+                      {ready ? <b className="text-status-danger">pode excluir</b> : `exclusão a partir de ${brDate(deletionDate(o.inactive_since as string, o.retention_final_at))}`}
+                      {' · '}
+                      {['nenhum aviso enviado', '1º aviso enviado', 'aviso de 30 dias enviado', 'aviso final enviado'][o.retention_stage]}
+                    </p>
+                    {ready && <PurgeForm id={o.id} slug={o.slug} />}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <div className="space-y-3">
           {all.map((o) => {
@@ -145,8 +179,8 @@ export default async function DonoPage() {
             {(actions ?? []).length === 0 && <p>Nenhuma ainda.</p>}
             {(actions ?? []).map((a) => (
               <p key={a.id} className="border-b border-gray-100 py-1 last:border-0">
-                {new Date(a.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} — {a.action === 'assinatura' ? 'assinatura' : 'endereço'} de{' '}
-                {a.organization_id ? nameOf.get(a.organization_id) ?? 'instituição' : 'instituição removida'}
+                {new Date(a.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} — {a.action === 'exclusao' ? 'exclusão de dados' : a.action === 'assinatura' ? 'assinatura' : 'endereço'} de{' '}
+                {a.organization_id ? nameOf.get(a.organization_id) ?? 'instituição' : (a.details as { name?: string } | null)?.name ?? 'instituição removida'}
               </p>
             ))}
           </div>

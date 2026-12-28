@@ -29,7 +29,12 @@ export default function TermosPage() {
           <li>Novas instituições têm 14 dias de teste grátis, sem cartão. Os recursos e limites de cada plano estão em Configurações &gt; Plano e assinatura.</li>
           <li>A cobrança é recorrente (mensal ou anual), processada por provedor de pagamento terceirizado. Valores podem ser reajustados com aviso prévio.</li>
           <li>Terminado o teste sem contratação, ou em caso de falta de pagamento após o prazo de carência informado no sistema, a conta passa ao modo somente consulta.</li>
-          <li><strong>Não apagamos os dados do Cliente por falta de pagamento.</strong> Ao regularizar, o acesso completo é restabelecido.</li>
+          <li>Ao regularizar dentro do prazo de guarda (item seguinte), o acesso completo é restabelecido.</li>
+          <li>
+            <strong>Guarda e exclusão:</strong> os dados e arquivos de contas em modo somente consulta são guardados por 90 dias.
+            Antes do fim do prazo, enviamos avisos por e-mail aos administradores. Terminado o prazo, e nunca antes de 7 dias
+            após o último aviso, os dados, arquivos, usuários e backups podem ser excluídos de forma definitiva, sem recuperação.
+          </li>
         </ul>
       </section>
       <section>
@@ -37,6 +42,10 @@ export default function TermosPage() {
         <ul>
           <li>Os dados lançados pertencem ao Cliente. Nós os tratamos apenas para prestar o Serviço.</li>
           <li>O Cliente pode exportar seus dados pelo backup disponível em Configurações e pode pedir o encerramento da conta e a exclusão dos dados a qualquer momento.</li>
+          <li>
+            Cabe ao Cliente baixar e conservar os documentos pelo prazo exigido pelos financiadores e pela lei. O Serviço não
+            substitui o arquivo de documentos da instituição, e o e-mail dos administradores deve ser mantido atualizado.
+          </li>
           <li>Os detalhes sobre dados pessoais estão na Política de Privacidade.</li>
         </ul>
       </section>
