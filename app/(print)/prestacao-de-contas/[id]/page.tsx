@@ -1,4 +1,8 @@
 import { notFound } from 'next/navigation';
+import { getSigefData } from '@/lib/data/sigef';
+import { CHECKLIST, ANSWER_LABEL, STAGE_LABEL, assetPlace, inPeriod, isStage, type Source, type Stage } from '@/lib/prestacao/sigef';
+import { SigefPanel, type SystemFile } from '@/components/prestacao/sigef-panel';
+import { displayFileName } from '@/lib/utils/report-files';
 import { getProjectYields } from '@/lib/data/yields';
 import { summarizeYields, yieldLabel } from '@/lib/utils/yields';
 import { formatDocument, formatPhone } from '@/lib/utils/masks';
@@ -83,7 +87,7 @@ export default async function PrestacaoPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ modelo?: string; docs?: string }>;
+  searchParams: Promise<{ modelo?: string; docs?: string; etapa?: string }>;
 }) {
   const { id } = await params;
   const q = await searchParams;
@@ -95,7 +99,17 @@ export default async function PrestacaoPage({
   const template = isTemplateKey(q.modelo) ? q.modelo : resolveTemplate(fs?.report_template, fs?.name);
   const tplDocs = TEMPLATES[template].docs;
   const asked = (q.docs ?? '').split(',').filter((d): d is DocKey => (tplDocs as string[]).includes(d));
-  const docs: DocKey[] = tplDocs.filter((d) => (asked.length ? asked.includes(d) : true));
+  // SIGEF: a prestação parcial ou final escolhe os documentos e, na parcial, o período.
+  const stage: Stage | null = template === 'estadual' && isStage(q.etapa) ? q.etapa : null;
+  const stageDocs: Record<Stage, DocKey[]> = {
+    parcial: ['oficio', 'execucao_objeto', 'metas', 'comprovante_despesas', 'relacao_pagamentos', 'bens', 'fotografico', 'checklist'],
+    final: ['oficio', 'execucao_objeto', 'execucao_financeira', 'comprovante_despesas', 'relacao_pagamentos', 'bens', 'final', 'resultados', 'fotografico', 'declaracao', 'checklist'],
+  };
+  const wanted = stage ? stageDocs[stage] : tplDocs;
+  const docs: DocKey[] = tplDocs.filter((d) => (asked.length ? asked.includes(d) : wanted.includes(d)));
+  const sigef = template === 'estadual' ? await getSigefData(id) : null;
+  const filing = sigef?.filings.find((f) => f.stage === stage) ?? null;
+  const [from, to] = stage === 'parcial' ? [filing?.period_start, filing?.period_end] : [null, null];
   const has = (d: DocKey) => docs.includes(d);
 
   const org = await getOrganizationSettings().catch(() => null);
@@ -106,14 +120,18 @@ export default async function PrestacaoPage({
   const logoUrl = getPublicLogoUrl(org?.logo_path ?? null);
 
   const budgetItems = ((project.budget_items ?? []) as BudgetItem[]).slice().sort((a, b) => a.item_name.localeCompare(b.item_name));
-  const invoices = ((project.invoices ?? []) as (Invoice & { invoice_items?: InvoiceItem[] })[])
-    .slice()
+  const allInvoices = (project.invoices ?? []) as (Invoice & { invoice_items?: InvoiceItem[] })[];
+  const invoices = allInvoices
+    .filter((i) => inPeriod(i.issue_date, from, to))
     .sort((a, b) => (a.issue_date ?? '').localeCompare(b.issue_date ?? ''));
   const photos = ((project.project_photos ?? []) as ProjectPhoto[]).slice().sort((a, b) => a.uploaded_at.localeCompare(b.uploaded_at));
   const goals = ((project.project_goals ?? []) as ProjectGoal[]).slice().sort((a, b) => a.number - b.number);
   const disbursements = ((project.project_disbursements ?? []) as ProjectDisbursement[]).slice().sort((a, b) => a.year * 12 + a.month - (b.year * 12 + b.month));
-  const bankStatements = (project.bank_statements ?? []) as BankStatement[];
-  const yields = await getProjectYields(project.id);
+  const allStatements = (project.bank_statements ?? []) as BankStatement[];
+  // Extrato entra quando o período dele cruza o período da prestação.
+  const bankStatements = allStatements.filter((s) => (!from || !s.period_end || s.period_end >= from) && (!to || !s.period_start || s.period_start <= to));
+  const allYields = await getProjectYields(project.id);
+  const yields = allYields.filter((y) => inPeriod(y.movement_date, from, to));
   const yieldTotal = summarizeYields(yields);
   const supplierDocs = (project.supplier_documents ?? []) as SupplierDocument[];
   const itemName = new Map(budgetItems.map((b) => [b.id, b]));
@@ -130,6 +148,35 @@ export default async function PrestacaoPage({
   const period = `${date(project.start_date)} a ${date(project.end_date)}`;
   const instrument = [termType, project.term_number ? `nº ${project.term_number}` : null].filter(Boolean).join(' ');
   const executedPct = percentOf(fin.executed, fin.planned);
+
+  const assets = sigef?.assets ?? [];
+
+  // Arquivos que já estão no sistema, para cada item do checklist oficial.
+  const statementFiles = (type: string, list: BankStatement[]): SystemFile[] =>
+    list.filter((s) => s.account_type === type && s.file_path).map((s) => ({ path: s.file_path!, label: `${date(s.period_start)} a ${date(s.period_end)} — ${displayFileName(s.file_path!)}` }));
+  const systemFor = (st: Stage): Partial<Record<Source, SystemFile[]>> => {
+    const f = sigef?.filings.find((x) => x.stage === st);
+    const [a, b] = st === 'parcial' ? [f?.period_start, f?.period_end] : [null, null];
+    const inv = allInvoices.filter((i) => inPeriod(i.issue_date, a, b));
+    const stm = allStatements.filter((s) => (!a || !s.period_end || s.period_end >= a) && (!b || !s.period_start || s.period_start <= b));
+    const nf = (i: Invoice) => `NF ${i.invoice_number ?? 's/nº'} — ${i.supplier_name}`;
+    return {
+      despesas: inv.filter((i) => i.file_path).map((i) => ({ path: i.file_path!, label: nf(i) })),
+      pagamentos: inv.filter((i) => i.payment_proof_path).map((i) => ({ path: i.payment_proof_path!, label: nf(i) })),
+      corrente: statementFiles('corrente', stm),
+      aplicacao: statementFiles('investimento', stm),
+      fotos: ((project.project_photos ?? []) as ProjectPhoto[]).map((p, n) => ({ path: p.file_path, label: p.caption || `Foto ${n + 1}` })),
+      devolucoes: allYields.filter((y) => y.kind === 'devolucao' && y.file_path && inPeriod(y.movement_date, a, b)).map((y) => ({ path: y.file_path!, label: `${yieldLabel(y)} — ${money(Number(y.amount))}` })),
+    };
+  };
+  const warnings: string[] = [];
+  if (sigef) {
+    const all = summarizeYields(allYields);
+    const left = approved - allInvoices.reduce((s, i) => s + Number(i.value), 0) - all.returnedBalance;
+    if (all.pending > 0) warnings.push(`Falta devolver ${money(all.pending)} de rendimentos.`);
+    if (left > 0.005) warnings.push(`Saldo do recurso sem despesa lançada: ${money(left)}. O SIGEF pode exigir a devolução antes do envio: confira antes de encaminhar.`);
+  }
+  const stageTitle = stage ? STAGE_LABEL[stage].toLowerCase() : null;
 
   const identificacao = (
     <KV
@@ -237,13 +284,23 @@ export default async function PrestacaoPage({
 
   return (
     <div>
-      <PrestacaoToolbar projectId={project.id} template={template} selected={docs} />
+      <PrestacaoToolbar key={`${template}-${stage}`} projectId={project.id} template={template} selected={docs} stage={stage} />
       <style>{`@page{size:A4;margin:0}.editable-block:empty:before{content:attr(data-placeholder);color:#9ca3af}@media print{.editable-block:empty{display:none}.editable-block:empty:before{content:''}}`}</style>
 
       <div className="px-4 py-6 print:p-0">
         <p className="mx-auto mb-4 max-w-4xl text-xs text-gray-500 print:hidden">
           Modelo: <strong>{TEMPLATES[template].label}</strong> — {TEMPLATES[template].description}
         </p>
+
+        {sigef && !sigef.ready && (
+          <p className="mx-auto mb-4 max-w-4xl rounded-xl bg-amber-50 p-3 text-sm text-amber-900 print:hidden">
+            Para usar a prestação parcial e final, rode o arquivo Atualizacao-prestacao-sigef.sql no Supabase.
+          </p>
+        )}
+        {sigef?.ready && (
+          <SigefPanel projectId={project.id} initial={stage} filings={sigef.filings} answers={sigef.answers} files={sigef.files} assets={sigef.assets}
+            system={{ parcial: systemFor('parcial'), final: systemFor('final') }} warnings={warnings} />
+        )}
 
         {docs.length === 0 && <p className="text-center text-sm text-gray-500">Selecione ao menos um documento.</p>}
 
@@ -260,12 +317,14 @@ export default async function PrestacaoPage({
 
           if (d === 'execucao_objeto')
             return (
-              <Doc key={d} projectId={project.id} title="Relatório de execução do objeto">
+              <Doc key={d} projectId={project.id} title={stage === 'parcial' ? 'Relatório parcial de execução do objeto' : 'Relatório de execução do objeto'}>
                 {head}
                 <H>1. Identificação</H>
                 {identificacao}
                 <H>2. Resumo do que foi executado no período</H>
-                <EditableBlock placeholder="Descreva as ações realizadas no período, relacionando-as às metas do plano de trabalho." lines={8} />
+                {filing?.object_report
+                  ? <p className="whitespace-pre-wrap text-sm text-gray-900">{filing.object_report}</p>
+                  : <EditableBlock placeholder="Descreva as ações realizadas no período, relacionando-as às metas do plano de trabalho." lines={8} />}
                 <H>3. Comparativo entre metas previstas e realizadas</H>
                 {goalsTable}
                 <EditableBlock placeholder="Justifique as metas não cumpridas ou cumpridas parcialmente e informe as providências para corrigir." lines={3} />
@@ -406,6 +465,30 @@ export default async function PrestacaoPage({
               </Doc>
             );
 
+          if (d === 'checklist' && stage && sigef) {
+            return (
+              <Doc key={d} projectId={project.id} title={`Checklist da prestação de contas ${stageTitle}`}>
+                {head}
+                <KV rows={[['Projeto', project.title], ['Instrumento', instrument]]} />
+                <table className="w-full text-xs">
+                  <thead><tr className="border-b border-gray-300 text-left text-gray-600"><th className="w-6 py-1">Nº</th><th>Documento</th><th className="pl-2">Situação</th></tr></thead>
+                  <tbody>
+                    {CHECKLIST[stage].map((it) => {
+                      const a = sigef.answers.find((x) => x.stage === stage && x.item_no === it.no)?.answer;
+                      return (
+                        <tr key={it.no} className="break-inside-avoid border-b border-gray-100 align-top">
+                          <td className="py-1">{it.no}</td>
+                          <td className="py-1 pr-2">{it.label}</td>
+                          <td className="whitespace-nowrap py-1 pl-2">{a ? ANSWER_LABEL[a] : '—'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </Doc>
+            );
+          }
+
           if (d === 'checklist') {
             const items = CHECKLISTS[template];
             const allPaid = invoices.length > 0 && invoices.every((i) => i.payment_status === 'pago');
@@ -444,6 +527,28 @@ export default async function PrestacaoPage({
               </Doc>
             );
           }
+
+          if (d === 'comprovante_despesas')
+            return (
+              <Doc key={d} projectId={project.id} title="Comprovante de despesas realizadas">
+                {head}
+                <p className="mb-3 text-sm text-gray-900">Declaro que os bens e serviços abaixo, pagos com recursos da parceria, foram recebidos e conferidos.</p>
+                <KV rows={[['Projeto', project.title], ['Instrumento', instrument], ['Entidade', orgName], ['Período', from || to ? `${date(from ?? null)} a ${date(to ?? null)}` : period]]} />
+                {invoices.length === 0 && <p className="text-sm text-gray-500">Nenhuma nota fiscal no período.</p>}
+                {invoices.map((inv) => (
+                  <div key={inv.id} className="mb-3 break-inside-avoid border-b border-gray-200 pb-2 text-sm text-gray-900">
+                    <p className="font-medium">Nota fiscal nº {inv.invoice_number ?? 's/nº'} — emissão {date(inv.issue_date)}</p>
+                    <p>Fornecedor: {inv.supplier_name}{inv.supplier_document ? ` — ${formatDocument(inv.supplier_document)}` : ''}</p>
+                    {(inv.invoice_items ?? []).map((it) => (
+                      <p key={it.id}>{itemName.get(it.budget_item_id)?.item_name ?? 'Item'} — {num(it.quantity)} {itemName.get(it.budget_item_id)?.unit ?? ''} × {money(it.unit_value)} = {money(it.total_value)}</p>
+                    ))}
+                    <p className="text-right font-medium">Total da nota: {money(Number(inv.value))}</p>
+                  </div>
+                ))}
+                <p className="text-right text-sm font-bold text-gray-900">Total: {money(invoices.reduce((s, i) => s + Number(i.value), 0))}</p>
+                <Signature org={orgName} />
+              </Doc>
+            );
 
           if (d === 'metas')
             return (
@@ -485,6 +590,28 @@ export default async function PrestacaoPage({
                 </table>
                 <H>Observações</H>
                 <EditableBlock placeholder="Etapas operacionais (cotações, menor preço, instalação, registro fotográfico) e demais observações." lines={5} />
+              </Doc>
+            );
+
+          if (d === 'bens' && assets.length > 0)
+            return (
+              <Doc key={d} projectId={project.id} title="Relação de bens permanentes e localização">
+                {head}
+                <KV rows={[['Projeto', project.title], ['Instrumento', instrument]]} />
+                <table className="w-full text-xs">
+                  <thead><tr className="border-b border-gray-300 text-left text-gray-600"><th className="py-1">Bem</th><th className="text-right">Qtd</th><th className="pl-3">Destinação</th><th className="pl-3">Local</th></tr></thead>
+                  <tbody>
+                    {assets.map((a) => (
+                      <tr key={a.id} className="break-inside-avoid border-b border-gray-100 align-top">
+                        <td className="py-1">{a.name}</td>
+                        <td className="text-right">{num(Number(a.quantity))}{a.unit ? ` ${a.unit}` : ''}</td>
+                        <td className="pl-3">{a.destination ?? '—'}{a.proof ? <span className="block text-gray-500">Comprovante: {a.proof}</span> : null}</td>
+                        <td className="pl-3">{assetPlace(a) || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <Signature org={orgName} />
               </Doc>
             );
 
@@ -632,7 +759,7 @@ export default async function PrestacaoPage({
                 {project.process_number ? ` — Processo nº ${project.process_number}` : ''}.
               </p>
               <EditableBlock
-                placeholder={`Prezados(as), a ${orgName} encaminha a prestação de contas do projeto "${project.title}", referente ao período de ${period}, composta pelos documentos anexos. Solicitamos a análise e, estando regular, a baixa/aprovação da prestação de contas.`}
+                placeholder={`Prezados(as), a ${orgName} encaminha a prestação de contas ${stageTitle ? `${stageTitle} ` : ''}do projeto "${project.title}", referente ao período de ${period}, composta pelos documentos anexos. Solicitamos a análise e, estando regular, a baixa/aprovação da prestação de contas.`}
                 lines={8}
               />
               <p className="mt-4 text-sm text-gray-900">Atenciosamente,</p>

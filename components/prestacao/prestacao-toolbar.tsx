@@ -10,10 +10,12 @@ export function PrestacaoToolbar({
   projectId,
   template,
   selected,
+  stage,
 }: {
   projectId: string;
   template: TemplateKey;
   selected: DocKey[];
+  stage?: string | null;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -23,6 +25,7 @@ export function PrestacaoToolbar({
 
   function apply(nextTpl: TemplateKey, nextDocs: DocKey[]) {
     const params = new URLSearchParams({ modelo: nextTpl, docs: nextDocs.join(',') });
+    if (stage && nextTpl === 'estadual') params.set('etapa', stage);
     startTransition(() => router.replace(`/prestacao-de-contas/${projectId}?${params.toString()}`));
   }
 
