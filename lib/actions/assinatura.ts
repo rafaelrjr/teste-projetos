@@ -6,6 +6,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { onlyDigits, isValidCnpj } from '@/lib/utils/cnpj';
 import { prorate } from '@/lib/billing/proration';
 import { planPriceCents, toCycle, type Cycle } from '@/lib/billing/cycle';
+import { couponSummary, discountCharges, discountedCents, normalizeCode } from '@/lib/billing/coupon';
+import { findCoupon } from '@/lib/billing/coupon-db';
 import {
   AsaasError, asaasConfigured, createCustomer, createPayment, createSubscription, deleteSubscription,
   listSubscriptionPayments, updateSubscription,
@@ -16,9 +18,23 @@ export type CheckoutResult = { url?: string; message?: string; error?: string };
 const localDate = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 const today = () => localDate(new Date());
 
+// Mostra o que o cupom dá, antes de contratar.
+export async function checkCoupon(code: string, cycle: Cycle = 'monthly'): Promise<{ summary?: string; error?: string }> {
+  let ctx;
+  try {
+    ctx = await requireAdminContext();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Não autorizado.' };
+  }
+  if (!normalizeCode(code)) return { error: 'Digite o código do cupom.' };
+  const found = await findCoupon(createAdminClient(), code, ctx.organizationId);
+  if (!found.coupon) return { error: found.error };
+  return { summary: couponSummary(found.coupon.percent, found.coupon.months, toCycle(cycle)) };
+}
+
 // Assinar um plano (ou trocar de plano / de mensal para anual). Devolve o link da fatura do Asaas,
 // onde a pessoa escolhe Pix, boleto ou cartão.
-export async function startCheckout(planKey: string, chosenCycle: Cycle = 'monthly'): Promise<CheckoutResult> {
+export async function startCheckout(planKey: string, chosenCycle: Cycle = 'monthly', couponCode = ''): Promise<CheckoutResult> {
   let ctx;
   try {
     ctx = await requireAdminContext();
@@ -47,10 +63,14 @@ export async function startCheckout(planKey: string, chosenCycle: Cycle = 'month
   const value = newCents / 100;
   const description = `Peo Projetos — plano ${plan.name}`;
   const now = () => new Date().toISOString();
+  const code = normalizeCode(couponCode);
+  // Trocar de plano ou de forma de pagamento encerra um desconto em andamento.
+  const endDiscount = (sub.discount_left ?? 0) > 0 ? { discount_left: 0 } : {};
 
   try {
     // Já assinante ativo.
     if (sub.status === 'active' && sub.asaas_subscription_id) {
+      if (code) return { error: 'O cupom vale só na contratação. Apague o código para trocar de plano.' };
       const currentCycle = toCycle(sub.billing_cycle);
       const { data: current } = await admin.from('plans').select('name, price_cents, price_yearly_cents').eq('key', sub.plan_key).maybeSingle();
       // O valor que a instituição contratou vale mais que o preço atual da tabela.
@@ -72,7 +92,7 @@ export async function startCheckout(planKey: string, chosenCycle: Cycle = 'month
         });
         const { error } = await admin
           .from('subscriptions')
-          .update({ ...pending, asaas_subscription_id: created.id, updated_at: now() })
+          .update({ ...pending, ...endDiscount, asaas_subscription_id: created.id, updated_at: now() })
           .eq('organization_id', orgId);
         if (error) {
           await deleteSubscription(created.id);
@@ -90,7 +110,7 @@ export async function startCheckout(planKey: string, chosenCycle: Cycle = 'month
           await replace(contracted, currentCycle, name, noPending);
         } else {
           await updateSubscription(sub.asaas_subscription_id, { value: contracted / 100, description: `Peo Projetos — plano ${name}` });
-          await admin.from('subscriptions').update({ ...noPending, updated_at: now() }).eq('organization_id', orgId);
+          await admin.from('subscriptions').update({ ...noPending, ...endDiscount, updated_at: now() }).eq('organization_id', orgId);
         }
         revalidatePath('/configuracoes');
         return { message: `A troca agendada foi cancelada. Você continua no plano ${plan.name}.` };
@@ -125,7 +145,7 @@ export async function startCheckout(planKey: string, chosenCycle: Cycle = 'month
         await replace(newCents, cycle, plan.name, pending);
       } else {
         await updateSubscription(sub.asaas_subscription_id, { value, description });
-        await admin.from('subscriptions').update({ ...pending, updated_at: now() }).eq('organization_id', orgId);
+        await admin.from('subscriptions').update({ ...pending, ...endDiscount, updated_at: now() }).eq('organization_id', orgId);
       }
       revalidatePath('/configuracoes');
       return { message: `Troca para ${plan.name} (${cycle === 'yearly' ? 'anual' : 'mensal'}) agendada. Nada muda até o fim do período já pago.` };
@@ -136,6 +156,17 @@ export async function startCheckout(planKey: string, chosenCycle: Cycle = 'month
     if (!isValidCnpj(cnpj)) return { error: 'Preencha um CNPJ válido em Configurações > Dados da instituição antes de contratar.' };
     const email = userRes.data.user?.email;
     if (!email) return { error: 'Não foi possível identificar seu e-mail.' };
+
+    // Cupom digitado agora, ou o desconto que restava a quem atrasou e está refazendo a assinatura.
+    let discount: { code: string; percent: number; charges: number; couponId?: string } | null = null;
+    if (code) {
+      const found = await findCoupon(admin, code, orgId);
+      if (!found.coupon) return { error: found.error };
+      discount = { code: found.coupon.code, percent: found.coupon.percent, charges: discountCharges(found.coupon.months, cycle), couponId: found.coupon.id };
+    } else if (sub.status === 'past_due' && (sub.discount_left ?? 0) > 0 && toCycle(sub.billing_cycle) === cycle) {
+      discount = { code: sub.discount_code, percent: sub.discount_percent, charges: sub.discount_left };
+    }
+    const chargeCents = discount ? discountedCents(newCents, discount.percent) : newCents;
 
     let customerId = sub.asaas_customer_id as string | null;
     if (!customerId) {
@@ -148,7 +179,7 @@ export async function startCheckout(planKey: string, chosenCycle: Cycle = 'month
 
     const created = await createSubscription({
       customer: customerId,
-      value,
+      value: chargeCents / 100,
       cycle,
       nextDueDate: trialEnd ? localDate(trialEnd) : today(),
       description,
@@ -157,10 +188,32 @@ export async function startCheckout(planKey: string, chosenCycle: Cycle = 'month
     const payments = await listSubscriptionPayments(created.id);
     const invoiceUrl = payments.data?.[0]?.invoiceUrl ?? null;
 
-    await admin
+    // As colunas do desconto só existem depois do SQL dos cupons.
+    const discountFields = discount
+      ? { discount_code: discount.code, discount_percent: discount.percent, discount_left: discount.charges, full_price_cents: newCents }
+      : endDiscount;
+    // Cupom escolhido numa tentativa que não foi paga volta a ficar disponível.
+    let release = admin.from('coupon_redemptions').delete().eq('organization_id', orgId).is('paid_at', null);
+    if (discount?.couponId) release = release.neq('coupon_id', discount.couponId);
+    if (discount?.couponId || !discount) await release;
+    if (discount?.couponId) {
+      const { error: useError } = await admin
+        .from('coupon_redemptions')
+        .upsert({ coupon_id: discount.couponId, organization_id: orgId }, { onConflict: 'coupon_id,organization_id', ignoreDuplicates: true });
+      if (useError) {
+        await deleteSubscription(created.id);
+        throw new Error(useError.message);
+      }
+    }
+
+    const { error: saveError } = await admin
       .from('subscriptions')
-      .update({ asaas_subscription_id: created.id, pending_plan_key: plan.key, pending_cycle: cycle, pending_price_cents: newCents, asaas_last_invoice_url: invoiceUrl, updated_at: now() })
+      .update({ asaas_subscription_id: created.id, pending_plan_key: plan.key, pending_cycle: cycle, pending_price_cents: chargeCents, asaas_last_invoice_url: invoiceUrl, ...discountFields, updated_at: now() })
       .eq('organization_id', orgId);
+    if (saveError) {
+      await deleteSubscription(created.id);
+      throw new Error(saveError.message);
+    }
 
     // Encerra uma assinatura parada (tentativa anterior ou cancelada) só depois de gravar a nova.
     if (sub.asaas_subscription_id) {

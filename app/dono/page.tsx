@@ -45,7 +45,7 @@ export default async function DonoPage() {
   const users = count(profiles);
   const projs = count(projects);
   const setBy = new Map((settings ?? []).map((s) => [s.organization_id as string, s]));
-  type Sub = { organization_id: string; plan_key: string; status: string; billing_cycle: string; price_cents: number | null; trial_ends_at: string | null; current_period_end: string | null; grace_until: string | null };
+  type Sub = { organization_id: string; plan_key: string; status: string; billing_cycle: string; price_cents: number | null; discount_percent?: number | null; discount_left?: number | null; trial_ends_at: string | null; current_period_end: string | null; grace_until: string | null };
   const subBy = new Map<string, Sub>(((subs ?? []) as Sub[]).map((s) => [s.organization_id, s]));
   const planPrice = new Map<string, number>((plans ?? []).map((p) => [p.key as string, Number(p.price_cents)]));
   const nameOf = new Map((settings ?? []).map((s) => [s.organization_id as string, s.company_name as string]));
@@ -63,7 +63,8 @@ export default async function DonoPage() {
       counts.paying++;
       // Vale o valor contratado; anual entra dividido por 12.
       const yearly = s.billing_cycle === 'yearly';
-      mrr += s.price_cents ? s.price_cents / (yearly ? 12 : 1) : planPrice.get(s.plan_key) ?? 0;
+      const value = s.price_cents ? s.price_cents / (yearly ? 12 : 1) : planPrice.get(s.plan_key) ?? 0;
+      mrr += (s.discount_left ?? 0) > 0 ? (value * (100 - (s.discount_percent ?? 0))) / 100 : value;
     }
   }
 
@@ -75,7 +76,7 @@ export default async function DonoPage() {
             <h1 className="text-xl font-bold text-gray-900">Painel do dono</h1>
             <p className="text-xs text-gray-500">{PRODUCT_NAME} — todas as instituições</p>
           </div>
-          <div className="flex gap-4 text-sm"><Link href="/dono/chamados" className="font-medium text-brand-dark underline">Chamados</Link><Link href="/dono/planos" className="font-medium text-brand-dark underline">Planos e preços</Link><Link href="/dashboard" className="text-gray-600 underline">Voltar ao sistema</Link></div>
+          <div className="flex gap-4 text-sm"><Link href="/dono/chamados" className="font-medium text-brand-dark underline">Chamados</Link><Link href="/dono/planos" className="font-medium text-brand-dark underline">Planos e preços</Link><Link href="/dono/cupons" className="font-medium text-brand-dark underline">Cupons</Link><Link href="/dashboard" className="text-gray-600 underline">Voltar ao sistema</Link></div>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">

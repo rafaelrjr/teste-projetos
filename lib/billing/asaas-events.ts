@@ -1,4 +1,5 @@
 import type { Cycle } from './cycle';
+import { discountedCents } from './coupon';
 
 // Regras puras: o que muda na assinatura quando o Asaas avisa de um evento.
 // (Sem acesso a banco, para poder ser testado isoladamente.)
@@ -13,6 +14,9 @@ export type SubState = {
   price_cents?: number | null;
   pending_cycle?: Cycle | null;
   pending_price_cents?: number | null;
+  discount_percent?: number | null;
+  discount_left?: number | null;
+  full_price_cents?: number | null;
 };
 
 export const GRACE_DAYS = 7;
@@ -44,13 +48,18 @@ export function patchForEvent(event: string, sub: SubState, now: Date, paidCents
       const applyPending = !sub.pending_price_cents || !paidCents || paidCents === sub.pending_price_cents;
       const cycle: Cycle = (applyPending ? sub.pending_cycle : null) ?? sub.billing_cycle ?? 'monthly';
       const price = (applyPending ? sub.pending_price_cents : null) ?? paidCents ?? sub.price_cents ?? null;
+      // Cobrança com cupom: o valor contratado continua sendo o cheio e o desconto perde uma parcela.
+      const left = sub.discount_left ?? 0;
+      const discounted = left > 0 && !!sub.full_price_cents && !!sub.discount_percent
+        && paidCents === discountedCents(sub.full_price_cents, sub.discount_percent);
       return {
         status: 'active',
         ...(applyPending
           ? { plan_key: sub.pending_plan_key ?? sub.plan_key, pending_plan_key: null, pending_cycle: null, pending_price_cents: null }
           : {}),
         billing_cycle: cycle,
-        price_cents: price,
+        price_cents: discounted ? sub.full_price_cents : price,
+        ...(discounted ? { discount_left: left - 1 } : {}),
         current_period_end: addMonths(base, cycle === 'yearly' ? 12 : 1).toISOString(),
         grace_until: null,
         asaas_last_invoice_url: null,

@@ -53,7 +53,7 @@ export async function POST(request: Request) {
 
   const { data: sub } = await admin
     .from('subscriptions')
-    .select('organization_id, status, plan_key, pending_plan_key, current_period_end, grace_until, trial_ends_at, billing_cycle, price_cents, pending_cycle, pending_price_cents')
+    .select('*')
     .eq('asaas_subscription_id', subscriptionId)
     .maybeSingle();
   if (!sub) return NextResponse.json({ ok: true, ignored: true }); // assinatura que não é (mais) a vigente
@@ -75,6 +75,17 @@ export async function POST(request: Request) {
     Math.round((body.payment?.originalValue ?? body.payment?.value ?? 0) * 100) || null,
   );
   if (patch) {
+    // Acabou o desconto: as próximas cobranças voltam ao valor cheio. Se falhar, o Asaas reenvia o aviso.
+    if (patch.discount_left === 0) {
+      try {
+        const { data: plan } = await admin.from('plans').select('name').eq('key', String(patch.plan_key ?? sub.plan_key)).maybeSingle();
+        await updateSubscription(subscriptionId, { value: Number(patch.price_cents) / 100, description: `Peo Projetos — plano ${plan?.name ?? ''}`.trim() });
+      } catch (e) {
+        console.error('[asaas-webhook] fim do desconto', e instanceof Error ? e.message : e);
+        await admin.from('billing_events').delete().eq('event_id', eventId);
+        return NextResponse.json({ error: 'retry' }, { status: 500 });
+      }
+    }
     const { error } = await admin
       .from('subscriptions')
       .update({ ...patch, updated_at: new Date().toISOString() })
@@ -83,6 +94,9 @@ export async function POST(request: Request) {
       console.error('[asaas-webhook] atualização', error.message);
       await admin.from('billing_events').delete().eq('event_id', eventId); // libera para o reenvio
       return NextResponse.json({ error: 'retry' }, { status: 500 });
+    }
+    if ('discount_left' in patch) {
+      await admin.from('coupon_redemptions').update({ paid_at: new Date().toISOString() }).eq('organization_id', sub.organization_id).is('paid_at', null);
     }
     // Aviso por e-mail aos administradores (só quando o estado realmente mudou e nunca derruba o webhook).
     try {
@@ -104,7 +118,7 @@ async function handleUpgradePaid(eventId: string, event: string, ref: string, cu
 
   const { data: sub } = await admin
     .from('subscriptions')
-    .select('organization_id, status, asaas_customer_id, asaas_subscription_id, billing_cycle')
+    .select('*')
     .eq('organization_id', orgId)
     .maybeSingle();
   const { data: plan } = await admin.from('plans').select('key, name, price_cents, price_yearly_cents, active').eq('key', planKey).maybeSingle();
@@ -130,7 +144,7 @@ async function handleUpgradePaid(eventId: string, event: string, ref: string, cu
     await updateSubscription(sub.asaas_subscription_id, { value: cents / 100, description: `Peo Projetos — plano ${plan.name}` });
     const { error } = await admin
       .from('subscriptions')
-      .update({ plan_key: plan.key, price_cents: cents, pending_plan_key: null, pending_cycle: null, pending_price_cents: null, updated_at: new Date().toISOString() })
+      .update({ plan_key: plan.key, price_cents: cents, pending_plan_key: null, pending_cycle: null, pending_price_cents: null, ...((sub.discount_left ?? 0) > 0 ? { discount_left: 0 } : {}), updated_at: new Date().toISOString() })
       .eq('organization_id', orgId);
     if (error) throw new Error(error.message);
   } catch (e) {

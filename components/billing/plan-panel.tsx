@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { perCycle, planPriceCents, toCycle, type Cycle } from '@/lib/billing/cycle';
 import { PlanButton, CancelButton } from '@/components/billing/plan-actions';
+import { CouponProvider, CouponField } from '@/components/billing/coupon-field';
+import { discountedCents } from '@/lib/billing/coupon';
 import { FEATURE_LABEL, STATUS_LABEL, type Entitlements, type Feature, type Usage } from '@/lib/billing/features';
 
 type PlanRow = {
@@ -14,7 +16,7 @@ type PlanRow = {
 };
 
 const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—');
-const money = (cents: number) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 });
+const money = (cents: number) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: cents % 100 ? 2 : 0 });
 const gb = (mb: number) => `${mb / 1024} GB`;
 
 function Meter({ label, used, limit, format }: { label: string; used: number; limit?: number; format?: (n: number) => string }) {
@@ -38,7 +40,7 @@ function Meter({ label, used, limit, format }: { label: string; used: number; li
   );
 }
 
-export type BillingExtra = { price_cents: number | null; pending_cycle: Cycle | null; pending_plan_key: string | null; asaas_last_invoice_url: string | null; has_asaas: boolean };
+export type BillingExtra = { price_cents: number | null; pending_cycle: Cycle | null; pending_plan_key: string | null; asaas_last_invoice_url: string | null; has_asaas: boolean; discount_percent?: number | null; discount_left?: number | null };
 
 export function PlanPanel({
   entitlements: e,
@@ -69,6 +71,7 @@ export function PlanPanel({
   const cycleLabel = (c: Cycle) => (c === 'yearly' ? 'anual' : 'mensal');
 
   return (
+    <CouponProvider>
     <div className="space-y-4">
       <div className="rounded-2xl border border-gray-200 bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -89,6 +92,12 @@ export function PlanPanel({
 
         {paying && extra?.price_cents ? (
           <p className="mt-1 text-xs text-gray-600">Valor contratado: {money(extra.price_cents)}{perCycle(currentCycle)} (cobrança {cycleLabel(currentCycle)})</p>
+        ) : null}
+        {(extra?.discount_left ?? 0) > 0 && extra?.discount_percent ? (
+          <p className="mt-1 text-xs text-green-700">
+            Cupom aplicado: {extra.discount_percent}% de desconto em {extra.discount_left === 1 ? '1 cobrança' : `${extra.discount_left} cobranças`}
+            {paying && extra.price_cents ? ` (${money(discountedCents(extra.price_cents, extra.discount_percent))} em vez de ${money(extra.price_cents)}). Trocar de plano encerra o desconto.` : '.'}
+          </p>
         ) : null}
 
         {u && (
@@ -148,6 +157,8 @@ export function PlanPanel({
         </div>
       )}
 
+      {canPay && isAdmin && e.status !== 'courtesy' && e.status !== 'active' && <CouponField cycle={shown} />}
+
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
         <table className="w-full text-xs sm:text-sm">
           <thead>
@@ -198,5 +209,6 @@ export function PlanPanel({
         </table>
       </div>
     </div>
+    </CouponProvider>
   );
 }

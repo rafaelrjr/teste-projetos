@@ -49,7 +49,7 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
 
   const [ent, usage] = await Promise.all([getEntitlements(), getUsage()]);
   const { data: plansRaw } = await supabase.from('plans').select('key, name, description, price_cents, price_yearly_cents, features, limits').eq('is_public', true).order('sort_order');
-  const { data: subExtra } = await supabase.from('subscriptions').select('price_cents, pending_cycle, pending_plan_key, asaas_last_invoice_url, asaas_subscription_id').maybeSingle();
+  const { data: subExtra } = await supabase.from('subscriptions').select('*').maybeSingle();
   const showAudit = hasFeature(ent, 'audit');
   const showCustomFields = hasFeature(ent, 'custom_fields');
   const showBrandColor = hasFeature(ent, 'brand_color');
