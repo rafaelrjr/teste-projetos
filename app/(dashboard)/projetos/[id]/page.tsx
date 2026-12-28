@@ -17,6 +17,8 @@ import { ReceiptDeclarationForm } from '@/components/projetos/receipt-declaratio
 import { PhotoUploadForm } from '@/components/projetos/photo-upload-form';
 import { PhotoGallery } from '@/components/projetos/photo-gallery';
 import { BankStatementsSection } from '@/components/projetos/bank-statements-section';
+import { YieldsSection } from '@/components/projetos/yields-section';
+import { getProjectYields } from '@/lib/data/yields';
 import { PendencyList } from '@/components/projetos/pendency-list';
 import { DismissedPendencies } from '@/components/projetos/dismissed-pendencies';
 import { ProjectTimeline } from '@/components/projetos/project-timeline';
@@ -89,6 +91,7 @@ export default async function ProjetoDetalhePage({
   const invoices = (project.invoices ?? []) as (Invoice & { invoice_items?: import('@/lib/types/projeto').InvoiceItem[] })[];
   const photos = await resolvePhotoUrls((project.project_photos ?? []) as ProjectPhoto[]);
   const bankStatements = (project.bank_statements ?? []) as BankStatement[];
+  const yields = await getProjectYields(project.id);
   const supplierDocuments = (project.supplier_documents ?? []) as SupplierDocument[];
   const goals = ((project.project_goals ?? []) as ProjectGoal[]).slice().sort((a, b) => a.number - b.number);
   const disbursements = (project.project_disbursements ?? []) as ProjectDisbursement[];
@@ -368,7 +371,7 @@ export default async function ProjetoDetalhePage({
       id: 'comprovacao',
       label: 'Fotos e extratos',
       count: photos.length + bankStatements.length,
-      alert: checklistOf('foto-') + checklistOf('extrato'),
+      alert: checklistOf('foto-') + checklistOf('extrato') + checklistOf('rendimento'),
       content: (
         <>
           <Section
@@ -381,6 +384,10 @@ export default async function ProjetoDetalhePage({
 
           <Section title="Extratos bancários" description="Contas do projeto e o extrato de cada período.">
             <BankStatementsSection statements={bankStatements} projectId={project.id} readOnly={!canEdit} />
+          </Section>
+
+          <Section title="Rendimentos e devoluções" description="O que a conta de aplicação rendeu e o que foi devolvido ao financiador, com o comprovante. Não é nota fiscal.">
+            <YieldsSection entries={yields} projectId={project.id} readOnly={!canEdit} />
           </Section>
         </>
       ),

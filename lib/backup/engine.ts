@@ -26,6 +26,7 @@ const TABLES = [
   'invoice_items',
   'project_photos',
   'bank_statements',
+  'project_yields',
   'supplier_documents',
   'dismissed_pendencies',
   'audit_logs',

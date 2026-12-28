@@ -4,6 +4,7 @@ import { friendlyError } from '@/lib/utils/errors';
 import { createClient } from '@/lib/supabase/server';
 import { currentUserIsStaff } from '@/lib/auth/is-staff';
 import { revalidatePath } from 'next/cache';
+import { summarizeYields, type YieldEntry } from '@/lib/utils/yields';
 import { CERT_WARNING_DAYS, expiryText, latestCertificates, todayInBrazil } from '@/lib/alerts/certificates';
 
 const NO_PERMISSION =
@@ -160,6 +161,20 @@ export async function getProjectChecklist(projectId: string): Promise<Pendency[]
         severity: days <= 0 ? 'urgente' : 'atencao',
         projectId,
         description: `Certidão de ${c.supplier_name} ${expiryText(todayInBrazil(), c.expires_at as string)}`,
+      });
+    }
+  }
+
+  // Rendimentos ainda não devolvidos, na reta final ou depois do encerramento
+  if (project && (!isActive || (project.end_date && daysUntil(project.end_date) <= WARNING_DAYS))) {
+    const { data: yields } = await supabase.from('project_yields').select('kind, origin, amount').eq('project_id', projectId);
+    const { pending } = summarizeYields((yields ?? []) as YieldEntry[]);
+    if (pending > 0) {
+      pendencies.push({
+        id: 'rendimento',
+        severity: 'atencao',
+        projectId,
+        description: `Falta devolver ${pending.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} de rendimentos ao financiador`,
       });
     }
   }

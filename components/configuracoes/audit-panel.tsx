@@ -5,6 +5,7 @@ const TABLE_LABEL: Record<string, string> = {
   invoice_items: 'Item de nota',
   project_requirements: 'Requisito',
   bank_statements: 'Conta/extrato',
+  project_yields: 'Rendimento/devolução',
   profiles: 'Usuário',
 };
 const ACTION_LABEL: Record<string, string> = { insert: 'criou', update: 'alterou', delete: 'excluiu' };

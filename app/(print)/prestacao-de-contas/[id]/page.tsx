@@ -1,4 +1,6 @@
 import { notFound } from 'next/navigation';
+import { getProjectYields } from '@/lib/data/yields';
+import { summarizeYields, yieldLabel } from '@/lib/utils/yields';
 import { formatDocument, formatPhone } from '@/lib/utils/masks';
 import { getProjectById } from '@/lib/actions/projetos';
 import { getOrganizationSettings } from '@/lib/actions/configuracoes';
@@ -111,6 +113,8 @@ export default async function PrestacaoPage({
   const goals = ((project.project_goals ?? []) as ProjectGoal[]).slice().sort((a, b) => a.number - b.number);
   const disbursements = ((project.project_disbursements ?? []) as ProjectDisbursement[]).slice().sort((a, b) => a.year * 12 + a.month - (b.year * 12 + b.month));
   const bankStatements = (project.bank_statements ?? []) as BankStatement[];
+  const yields = await getProjectYields(project.id);
+  const yieldTotal = summarizeYields(yields);
   const supplierDocs = (project.supplier_documents ?? []) as SupplierDocument[];
   const itemName = new Map(budgetItems.map((b) => [b.id, b]));
   const fin = summarizeFinance(budgetItems, invoices);
@@ -195,9 +199,11 @@ export default async function PrestacaoPage({
           {[
             ['Entrada de recurso (valor aprovado)', money(approved)],
             ['Contrapartida', money(counterpart)],
-            ['Total de entradas', money(approved + counterpart)],
+            ['Rendimentos da aplicação', money(yieldTotal.earned)],
+            ['Total de entradas', money(approved + counterpart + yieldTotal.earned)],
             ['Saídas (notas fiscais lançadas)', money(spent)],
-            ['Saldo (entradas − saídas, sem rendimentos)', money(approved + counterpart - spent)],
+            ['Devoluções ao financiador', money(yieldTotal.returned)],
+            ['Saldo (entradas − notas − devoluções)', money(approved + counterpart + yieldTotal.earned - spent - yieldTotal.returned)],
           ].map(([k, v]) => (
             <tr key={k} className="border-b border-gray-100">
               <td className="py-1 text-gray-700">{k}</td>
@@ -206,8 +212,26 @@ export default async function PrestacaoPage({
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-xs text-gray-500">Rendimentos de aplicação, tarifas bancárias e devoluções, se houver, informe abaixo:</p>
-      <EditableBlock placeholder="Ex.: Rendimentos R$ ...; Tarifa TED/DOC R$ ...; Devolução de recurso R$ ..." lines={2} />
+      {yields.length > 0 && (
+        <>
+          <H>Rendimentos e devoluções</H>
+          <table className="w-full text-xs">
+            <tbody>
+              {yields.map((y) => (
+                <tr key={y.id} className="break-inside-avoid border-b border-gray-100 align-top">
+                  <td className="py-1 pr-2">{date(y.movement_date)}</td>
+                  <td className="pr-2">{yieldLabel(y)}{y.description ? <span className="block text-gray-500">{y.description}</span> : null}</td>
+                  <td className="pr-2 text-gray-500">{y.file_path ? 'Comprovante anexo' : ''}</td>
+                  <td className="text-right">{money(Number(y.amount))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {yieldTotal.pending > 0 && <p className="mt-1 text-xs font-medium text-gray-900">Rendimentos ainda a devolver: {money(yieldTotal.pending)}</p>}
+        </>
+      )}
+      <p className="mt-2 text-xs text-gray-500">Tarifas bancárias e outras observações, se houver:</p>
+      <EditableBlock placeholder="Ex.: Tarifa TED/DOC R$ ..." lines={2} />
     </>
   );
 

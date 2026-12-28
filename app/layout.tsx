@@ -44,7 +44,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: settings ? `${companyName} · ${PRODUCT_NAME}` : PRODUCT_NAME,
     description: 'Elaboração, acompanhamento, execução e prestação de contas de projetos.',
     icons: {
-      ...(logoUrl ? { icon: logoUrl } : {}),
+      // Sem logo cadastrada, vale a da Peo Sistemas (nunca o ícone antigo guardado pelo navegador).
+      icon: logoUrl ?? '/brand/peo-favicon.png',
       // Ícone da tela inicial do iPhone/iPad (gerado com a logo e a cor da instituição).
       apple: [{ url: appIconUrl(settings?.logo_path ?? null, settings?.brand_color ?? null, 180) }],
     },

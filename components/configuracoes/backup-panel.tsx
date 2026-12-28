@@ -37,6 +37,7 @@ const RESTORE_ORDER = [
   'invoice_items',
   'project_photos',
   'bank_statements',
+  'project_yields',
   'dismissed_pendencies',
   'supplier_documents',
   'audit_logs',

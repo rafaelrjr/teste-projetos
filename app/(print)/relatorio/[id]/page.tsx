@@ -1,4 +1,6 @@
 import { getProjectById } from '@/lib/actions/projetos';
+import { getProjectYields } from '@/lib/data/yields';
+import { summarizeYields, yieldLabel } from '@/lib/utils/yields';
 import { formatDocument, formatPhone } from '@/lib/utils/masks';
 import { getProjectChecklist } from '@/lib/actions/pendencias';
 import { getOrganizationSettings } from '@/lib/actions/configuracoes';
@@ -116,6 +118,8 @@ export default async function RelatorioPage({
   const documents = (project.project_documents ?? []) as ProjectDocument[];
   const supplierDocs = (project.supplier_documents ?? []) as SupplierDocument[];
   const statements = (project.bank_statements ?? []) as BankStatement[];
+  const yields = has('extratos') ? await getProjectYields(project.id) : [];
+  const yieldTotal = summarizeYields(yields);
   const checklist = has('pendencias') ? await getProjectChecklist(project.id) : [];
   const orgSettings = await getOrganizationSettings().catch(() => null);
   const vocab = await getVocabulary();
@@ -138,6 +142,7 @@ export default async function RelatorioPage({
     if (has('notas')) invoices.forEach((i) => { addTarget(i.file_path); addTarget(i.payment_proof_path); });
     if (has('fornecedores')) supplierDocs.forEach((d) => addTarget(d.file_path, d.file_name));
     if (has('extratos')) statements.forEach((s) => addTarget(s.file_path));
+    if (has('extratos')) yields.forEach((y) => addTarget(y.file_path));
     if (has('documentos')) documents.forEach((d) => addTarget(d.file_path, d.file_name));
   }
   const urls = await signReportPaths(targets.map((t) => t.path));
@@ -513,6 +518,28 @@ export default async function RelatorioPage({
                     label={`Extrato — ${ACCOUNT_TYPE_LABEL[s.account_type] ?? s.account_type}`}
                     urls={urls}
                   />
+                ))}
+              </div>
+            )}
+            {yields.length > 0 && (
+              <div className="mt-4">
+                <p className="mb-1 text-sm font-semibold text-gray-900">
+                  Rendimentos e devoluções — rendeu {yieldTotal.earned.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}, devolvido {yieldTotal.returned.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                </p>
+                <table className="w-full border-collapse text-sm">
+                  <tbody>
+                    {yields.map((y) => (
+                      <tr key={y.id} className="border-b border-gray-100">
+                        <td className="py-1.5">{formatDate(y.movement_date)}</td>
+                        <td className="py-1.5">{yieldLabel(y)}{y.description ? ` — ${y.description}` : ''}</td>
+                        <td className="py-1.5 text-right">{Number(y.amount).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                        <td className="py-1.5 pl-2 text-xs text-gray-600"><FileCell path={y.file_path} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {completo && yields.map((y) => (
+                  <Attachment key={y.id} path={y.file_path} name={y.file_path ? displayFileName(y.file_path) : ''} label={`Comprovante — ${yieldLabel(y)}`} urls={urls} />
                 ))}
               </div>
             )}
