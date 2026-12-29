@@ -4,6 +4,7 @@ export type TemplateKey = 'municipal' | 'estadual' | 'federal' | 'empresa' | 'do
 export const TEMPLATE_KEYS: TemplateKey[] = ['municipal', 'estadual', 'federal', 'empresa', 'doacao', 'generico'];
 
 export type DocKey =
+  | 'relatorio_parcial'
   | 'execucao_objeto'
   | 'execucao_financeira'
   | 'comprovante_despesas'
@@ -19,6 +20,7 @@ export type DocKey =
   | 'oficio';
 
 export const DOCS: Record<DocKey, { label: string; hint: string }> = {
+  relatorio_parcial: { label: 'Relatório parcial de execução do objeto', hint: 'Modelo da prestação parcial do SIGEF: atividades, bens, metas e considerações' },
   execucao_objeto: { label: 'Relatório de execução do objeto', hint: 'Metas, público atendido, resultados e saldos' },
   execucao_financeira: { label: 'Relatório de execução financeira', hint: 'Notas fiscais, itens e resumo financeiro' },
   comprovante_despesas: { label: 'Comprovante de despesas', hint: 'Cada item com nota e fornecedor, com atestado de recebimento' },
@@ -44,7 +46,7 @@ export const TEMPLATES: Record<TemplateKey, { label: string; description: string
   estadual: {
     label: 'SIGEF/SC — emenda estadual e editais (FEI, FIA)',
     description: 'Transferência estadual, com prestação de contas parcial e final.',
-    docs: ['oficio', 'execucao_objeto', 'metas', 'execucao_financeira', 'comprovante_despesas', 'relacao_pagamentos', 'bens', 'final', 'resultados', 'fotografico', 'declaracao', 'checklist'],
+    docs: ['oficio', 'relatorio_parcial', 'execucao_objeto', 'metas', 'execucao_financeira', 'comprovante_despesas', 'relacao_pagamentos', 'bens', 'final', 'resultados', 'fotografico', 'declaracao', 'checklist'],
     recipient: 'Secretaria de Estado responsável',
   },
   federal: {

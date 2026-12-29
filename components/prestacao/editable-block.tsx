@@ -105,7 +105,7 @@ export function EditableBlock({
 }
 
 // Campo curto dentro de uma tabela (ex.: "Destinação / local" de cada bem).
-export function EditableCell({ id, placeholder = 'Preencher' }: { id: string; placeholder?: string }) {
+export function EditableCell({ id, placeholder = 'Preencher', defaultText }: { id: string; placeholder?: string; defaultText?: string }) {
   const scope = useContext(Scope);
   const ref = useRef<HTMLSpanElement>(null);
   const save = useSavedText(ref, `cell:${id}`, scope);
@@ -117,6 +117,8 @@ export function EditableCell({ id, placeholder = 'Preencher' }: { id: string; pl
       data-placeholder={placeholder}
       onInput={(e) => save((e.currentTarget as HTMLSpanElement).innerText)}
       className="editable-block block min-h-[1.2rem] min-w-[8rem] rounded border border-dashed border-gray-300 px-1 outline-none focus:border-brand print:border-0 print:p-0"
-    />
+    >
+      {defaultText}
+    </span>
   );
 }

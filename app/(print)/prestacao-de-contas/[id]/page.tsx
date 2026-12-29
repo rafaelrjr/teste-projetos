@@ -102,10 +102,10 @@ export default async function PrestacaoPage({
   // SIGEF: a prestação parcial ou final escolhe os documentos e, na parcial, o período.
   const stage: Stage | null = template === 'estadual' && isStage(q.etapa) ? q.etapa : null;
   const stageDocs: Record<Stage, DocKey[]> = {
-    parcial: ['oficio', 'execucao_objeto', 'metas', 'comprovante_despesas', 'relacao_pagamentos', 'bens', 'fotografico', 'checklist'],
+    parcial: ['oficio', 'relatorio_parcial', 'comprovante_despesas', 'relacao_pagamentos', 'bens', 'fotografico', 'checklist'],
     final: ['oficio', 'execucao_objeto', 'execucao_financeira', 'comprovante_despesas', 'relacao_pagamentos', 'bens', 'final', 'resultados', 'fotografico', 'declaracao', 'checklist'],
   };
-  const wanted = stage ? stageDocs[stage] : tplDocs;
+  const wanted = stage ? stageDocs[stage] : tplDocs.filter((d) => d !== 'relatorio_parcial');
   const docs: DocKey[] = tplDocs.filter((d) => (asked.length ? asked.includes(d) : wanted.includes(d)));
   const sigef = template === 'estadual' ? await getSigefData(id) : null;
   const filing = sigef?.filings.find((f) => f.stage === stage) ?? null;
@@ -177,6 +177,22 @@ export default async function PrestacaoPage({
     if (left > 0.005) warnings.push(`Saldo do recurso sem despesa lançada: ${money(left)}. O SIGEF pode exigir a devolução antes do envio: confira antes de encaminhar.`);
   }
   const stageTitle = stage ? STAGE_LABEL[stage].toLowerCase() : null;
+
+  // Relatório parcial: usa sempre o período e o texto da prestação parcial.
+  const partial = sigef?.filings.find((f) => f.stage === 'parcial') ?? null;
+  const acquired = (() => {
+    const qty = new Map<string, number>();
+    for (const inv of allInvoices.filter((i) => inPeriod(i.issue_date, partial?.period_start, partial?.period_end))) {
+      for (const it of inv.invoice_items ?? []) qty.set(it.budget_item_id, (qty.get(it.budget_item_id) ?? 0) + Number(it.quantity));
+    }
+    const rows = [...qty].flatMap(([itemId, quantity]) => {
+      const item = itemName.get(itemId);
+      return item ? [{ item, quantity }] : [];
+    });
+    // Se houver bens permanentes, o quadro lista só eles; senão, tudo o que foi comprado.
+    const permanent = rows.filter((r) => r.item.category === 'permanente');
+    return permanent.length ? permanent : rows;
+  })();
 
   const identificacao = (
     <KV
@@ -314,6 +330,73 @@ export default async function PrestacaoPage({
               </div>
             </div>
           );
+
+          if (d === 'relatorio_parcial')
+            return (
+              <Doc key={d} projectId={project.id} title="Relatório parcial de execução do objeto">
+                {head}
+                <p className="mb-3 text-sm font-medium text-gray-900">Organização da Sociedade Civil (OSC): {orgName}</p>
+                <H>1. Identificação do projeto</H>
+                <KV
+                  rows={[
+                    ['Título do projeto', project.title],
+                    ['Instrumento', instrument],
+                    ['Entidade executora', orgName],
+                    ['CNPJ', formatDocument(org?.cnpj)],
+                    ['Período de execução do projeto', period],
+                    ...(partial?.period_start || partial?.period_end
+                      ? [['Período desta prestação', `${date(partial.period_start)} a ${date(partial.period_end)}`] as [string, string]]
+                      : []),
+                    ['Objeto', project.object],
+                  ]}
+                />
+                <H>2. Atividades realizadas para o cumprimento do objeto</H>
+                {partial?.object_report
+                  ? <p className="whitespace-pre-wrap text-sm text-gray-900">{partial.object_report}</p>
+                  : <EditableBlock placeholder="Descreva as atividades realizadas no período (levantamento, orçamentos, compras, recebimento, instalação, atendimentos)." lines={6} />}
+                <H>3. Bens e equipamentos adquiridos</H>
+                {acquired.length === 0 ? (
+                  <p className="text-sm text-gray-500">Nenhum item vinculado a notas fiscais no período.</p>
+                ) : (
+                  <table className="w-full text-xs">
+                    <thead><tr className="border-b border-gray-300 text-left text-gray-600"><th className="py-1">Item</th><th className="text-right">Quantidade</th><th className="pl-3">Situação da execução</th></tr></thead>
+                    <tbody>
+                      {acquired.map(({ item, quantity }) => (
+                        <tr key={item.id} className="break-inside-avoid border-b border-gray-100 align-top">
+                          <td className="py-1 pr-2">{item.item_name}</td>
+                          <td className="text-right">{num(quantity)} {item.unit ?? ''}</td>
+                          <td className="pl-3"><EditableCell id={`situacao:${item.id}`} defaultText="Adquirido(s) e disponibilizado(s) na instituição" /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                <H>4. Comparativo entre metas propostas e resultados alcançados</H>
+                {goals.length === 0 ? (
+                  <p className="text-sm text-gray-500">Nenhuma meta cadastrada na aba Plano de trabalho do projeto.</p>
+                ) : (
+                  <table className="mb-2 w-full text-xs">
+                    <thead><tr className="border-b border-gray-300 text-left text-gray-600"><th className="py-1">Meta proposta</th><th className="pl-3">Resultado alcançado</th><th className="pl-3">Situação</th></tr></thead>
+                    <tbody>
+                      {goals.map((g) => {
+                        const full = Number(g.quantity_planned) > 0 && Number(g.quantity_achieved) >= Number(g.quantity_planned);
+                        return (
+                          <tr key={g.id} className="break-inside-avoid border-b border-gray-100 align-top">
+                            <td className="py-1">{g.description}</td>
+                            <td className="pl-3">{g.result_notes || (full ? 'Meta integralmente cumprida' : `Realizado ${num(g.quantity_achieved)} de ${num(g.quantity_planned)} ${g.unit ?? ''}`)}</td>
+                            <td className="pl-3">{full ? 'Cumprida' : GOAL_STATUS[g.status]}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+                <EditableBlock placeholder="Justifique as metas ainda não atingidas, se houver." lines={2} />
+                <H>5. Considerações finais</H>
+                <EditableBlock placeholder="Considerações finais sobre a execução do objeto no período." lines={5} />
+                <Signature org={orgName} />
+              </Doc>
+            );
 
           if (d === 'execucao_objeto')
             return (

@@ -154,6 +154,13 @@ function Item({ projectId, stage, item, answer, files, systemFiles }: {
             onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} />
         </label>
       </div>
+      {stage === 'parcial' && item.source === 'relatorio' && (
+        <p className="text-xs">
+          <Link href={`/prestacao-de-contas/${projectId}?modelo=estadual&etapa=parcial&docs=relatorio_parcial`} className="text-brand-dark underline">
+            Abrir o modelo do relatório parcial
+          </Link>
+        </p>
+      )}
       {files.map((f) => (
         <p key={f.id} className="flex items-center gap-2 text-xs">
           <button type="button" onClick={() => openFile(f.file_path)} className="truncate text-brand-dark underline">{f.file_name}</button>
