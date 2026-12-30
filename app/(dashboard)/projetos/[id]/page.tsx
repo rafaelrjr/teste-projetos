@@ -34,6 +34,8 @@ import { resolveCover } from '@/lib/utils/capa';
 import { PlanForm } from '@/components/projetos/plan-form';
 import { GoalsSection } from '@/components/projetos/goals-section';
 import { DisbursementSection } from '@/components/projetos/disbursement-section';
+import { SigefExtrasForm } from '@/components/projetos/sigef-extras';
+import { getSigefExtras } from '@/lib/data/sigef-campos';
 import { PortalGuide, type PortalGuideData } from '@/components/projetos/portal-guide';
 import { PORTALS, portalSections, portalFieldStatus, type PortalKey, type PortalCtx } from '@/lib/utils/portais';
 import { goalPercent } from '@/lib/utils/metas';
@@ -99,6 +101,7 @@ export default async function ProjetoDetalhePage({
   const dismissedPendencies = await listDismissedPendencies(project.id).catch(() => []);
   const timeline = await getProjectTimeline(project.id);
   const vocab = await getVocabulary();
+  const sigefExtras = canPortalGuide ? await getSigefExtras(project.id) : null;
 
   const totalPlanned = budgetItems.reduce(
     (sum, item) => sum + item.quantity_planned * item.unit_value_planned,
@@ -116,6 +119,7 @@ export default async function ProjetoDetalhePage({
     project: project as unknown as Project,
     goals,
     disbursements,
+    extras: sigefExtras,
     budgetItems,
     categoryLabels: vocabLabels(vocab, 'budget_category'),
   };
@@ -310,6 +314,12 @@ export default async function ProjetoDetalhePage({
           <Section title="Textos do plano" description="Objeto, justificativa, objetivos, público e resultados. São os mesmos campos pedidos pelo GovGestão, SIGEF/SC e Transferegov.">
             <PlanForm project={project as unknown as Project} readOnly={!canEdit} />
           </Section>
+
+          {sigefExtras && (
+            <Section title="Campos do SIGEF" description="Só para propostas no SIGEF/SC: divisão da contrapartida, tipo e recurso de cada item e etapas das metas.">
+              <SigefExtrasForm projectId={project.id} data={sigefExtras} canEdit={canEdit} />
+            </Section>
+          )}
 
           {canPortalGuide ? (
             <Section title="Roteiro para os portais" description="Os campos de cada sistema, na ordem da tela, com o texto pronto para copiar e colar.">

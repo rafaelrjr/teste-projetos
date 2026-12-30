@@ -1,5 +1,6 @@
 import type { BudgetItem, Project, ProjectDisbursement, ProjectGoal } from '@/lib/types/projeto';
 import { MONTHS } from '@/lib/utils/metas';
+import type { SigefExtras } from '@/lib/utils/sigef-campos';
 
 // Roteiro de preenchimento dos portais de parcerias: a ordem e os nomes dos campos de cada
 // sistema, com o texto já montado a partir dos dados do projeto, para copiar e colar.
@@ -16,6 +17,7 @@ export const PORTALS: Record<PortalKey, { label: string; description: string }> 
 };
 
 export type PortalCtx = {
+  extras?: SigefExtras | null;
   project: Project;
   goals: ProjectGoal[];
   disbursements: ProjectDisbursement[];
@@ -188,7 +190,16 @@ function sigef(c: PortalCtx): PortalSection[] {
   const list = goals(c);
   const months = byMonth(c);
   const cp = counterpartValue(c);
-  const capital = c.budgetItems.filter((b) => nature(c, b) === 'investimento').reduce((s, b) => s + planned(b), 0);
+  // Campos preenchidos no quadro "Campos do SIGEF".
+  const item = new Map((c.extras?.items ?? []).map((i) => [i.id, i]));
+  const steps = new Map((c.extras?.goals ?? []).map((g) => [g.id, t(g.steps)]));
+  const financial = c.extras?.project.counterpart_financial;
+  const goods = c.extras?.project.counterpart_goods;
+  const isCapital = (b: BudgetItem) => {
+    const type = item.get(b.id)?.expense_type;
+    return type ? type === 'Despesa de capital' : nature(c, b) === 'investimento';
+  };
+  const capital = c.budgetItems.filter(isCapital).reduce((s, b) => s + planned(b), 0);
   const current = c.budgetItems.reduce((s, b) => s + planned(b), 0) - capital;
   return [
     { section: 'Aba Identificação', fields: [
@@ -212,7 +223,8 @@ function sigef(c: PortalCtx): PortalSection[] {
       fixed('Valor Global', plain(Number(p.approved_value) + cp), { required: true }),
       fixed('Valor Repasse', plain(Number(p.approved_value)), { required: true }),
       fixed('Valor Contrapartida', plain(cp)),
-      fixed('Valor Contrapartida Financeira / Bens e Serviços', cp > 0 ? t(p.counterpart_description) : '0,00', { hint: `Os dois são obrigatórios. ${cp > 0 ? `Divida os ${plain(cp)} entre dinheiro e bens/serviços.` : 'Sem contrapartida, informe zero nos dois.'}` }),
+      fixed('Valor Contrapartida Financeira', financial != null ? plain(Number(financial)) : cp > 0 ? '' : '0,00', { required: true, hint: 'Preencha em "Campos do SIGEF".' }),
+      fixed('Valor Contrapartida Bens e Serviços', goods != null ? plain(Number(goods)) : cp > 0 ? '' : '0,00', { required: true }),
       manual('Demais Recursos', 'Outros parceiros que ajudam a pagar: nome, identificação, tipo e valor.'),
     ] },
     ...(list.length ? list : [null]).map((g): PortalSection => ({
@@ -223,14 +235,16 @@ function sigef(c: PortalCtx): PortalSection[] {
         fixed('Data Fim', dt(g.end_date), { required: true }),
         fixed('Forma de Execução', t(g.execution_description)),
         fixed('Parâmetros de Aferição', [t(g.verification_means), t(g.physical_indicator) ? `Indicador: ${t(g.physical_indicator)} — ${num(g.quantity_planned)}${g.unit ? ` ${g.unit}` : ''}` : ''].filter(Boolean).join('\n')),
-        manual('Etapas', 'Obrigatório no SIGEF: inclua pelo menos uma etapa (botão +).'),
+        fixed('Etapas', steps.get(g.id) ?? '', { required: true, hint: 'Inclua uma por vez no botão +. Preencha em "Campos do SIGEF".' }),
       ] : [fixed('Metas', '', { required: true })],
     })),
     ...(c.budgetItems.length ? c.budgetItems : [null]).map((b, i): PortalSection => ({
       section: b ? `Aba Despesas: item ${i + 1} de ${c.budgetItems.length}` : 'Aba Despesas',
       fields: b ? [
         fixed('Material/Serviço/Obra', b.item_name, { required: true }),
-        manual('Classificação Orçamentária, Tipo Despesa e Recurso', `Escolha nas listas do SIGEF. Categoria deste item: ${c.categoryLabels[b.category] ?? b.category}.`),
+        fixed('Classificação Orçamentária', t(item.get(b.id)?.budget_code), { hint: `No SIGEF, busque pela lupa. Categoria deste item: ${c.categoryLabels[b.category] ?? b.category}.` }),
+        fixed('Tipo Despesa', item.get(b.id)?.expense_type ?? '', { required: true, hint: 'Escolha na lista a opção equivalente.' }),
+        fixed('Recurso', item.get(b.id)?.resource_source ?? '', { required: true, hint: 'Escolha na lista a opção equivalente.' }),
         fixed('Unidade Medida', t(b.unit), { required: true }),
         fixed('Quantidade', num(b.quantity_planned), { required: true }),
         fixed('Valor Unitário', plain(Number(b.unit_value_planned)), { required: true, hint: `Valor total do item: ${plain(planned(b))}.` }),
