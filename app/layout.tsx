@@ -36,8 +36,10 @@ export const viewport: Viewport = {
 export async function generateMetadata(): Promise<Metadata> {
   // Logado: configurações da organização do usuário (a RLS já filtra).
   // Deslogado: marca identificada pelo endereço (tela de login).
-  const settings = (await getOrganizationSettings().catch(() => null)) ?? (await getTenantBranding());
-  const logoUrl = getPublicLogoUrl(settings?.logo_path ?? null);
+  const own = await getOrganizationSettings().catch(() => null);
+  const settings = own ?? (await getTenantBranding());
+  // Na aba do navegador, a logo da instituição só depois de entrar; no login vale a da Peo.
+  const logoUrl = getPublicLogoUrl(own?.logo_path ?? null);
   const companyName = settings?.company_name ?? PRODUCT_NAME;
 
   return {
@@ -45,7 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'Elaboração, acompanhamento, execução e prestação de contas de projetos.',
     icons: {
       // Sem logo cadastrada, vale a da Peo Sistemas (nunca o ícone antigo guardado pelo navegador).
-      icon: logoUrl ?? '/brand/peo-favicon.png',
+      icon: logoUrl ?? '/brand/peo-favicon.png?v=2',
       // Ícone da tela inicial do iPhone/iPad (gerado com a logo e a cor da instituição).
       apple: [{ url: appIconUrl(settings?.logo_path ?? null, settings?.brand_color ?? null, 180) }],
     },
