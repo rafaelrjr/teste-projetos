@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { Copy, Paperclip, Pencil, Trash2 } from 'lucide-react';
 import { deleteAsset, deleteFilingFile, importAssets, saveAnswer, saveAsset, saveFiling, uploadFilingFile, type SigefState } from '@/lib/actions/sigef';
 import { getStatementFileUrl } from '@/lib/actions/bancario';
+import { PortalGuide } from '@/components/projetos/portal-guide';
+import { sigefPrestacaoGuide } from '@/lib/prestacao/sigef-roteiro';
 import {
   ANSWER_LABEL, CHECKLIST, DESTINATIONS, STAGES, STAGE_LABEL, assetPlace,
   type Answer, type Asset, type Filing, type FilingAnswer, type FilingFile, type Source, type Stage,
@@ -13,6 +15,7 @@ import {
 export type SystemFile = { path: string; label: string };
 type Props = {
   projectId: string;
+  termNumber: string;
   initial: Stage | null;
   filings: Filing[];
   answers: FilingAnswer[];
@@ -51,7 +54,7 @@ export function SigefPanel(props: Props) {
   );
 }
 
-function StagePanel({ stage, projectId, filings, answers, files, assets, system, warnings }: Props & { stage: Stage }) {
+function StagePanel({ stage, projectId, termNumber, filings, answers, files, assets, system, warnings }: Props & { stage: Stage }) {
   const filing = filings.find((f) => f.stage === stage);
   const [state, action, saving] = useActionState<SigefState, FormData>(saveFiling, {});
   const [report, setReport] = useState(filing?.object_report ?? '');
@@ -95,6 +98,13 @@ function StagePanel({ stage, projectId, filings, answers, files, assets, system,
       </form>
 
       <Assets projectId={projectId} assets={assets} />
+
+      <details className={card}>
+        <summary className="cursor-pointer text-sm font-semibold text-gray-900">Roteiro para preencher no SIGEF</summary>
+        <div className="mt-3">
+          <PortalGuide portals={[sigefPrestacaoGuide(stage, { termNumber, report, assets, answers })]} emptyHint="Preencha nesta tela ou no cadastro do projeto." />
+        </div>
+      </details>
 
       <div className={card}>
         <p className="text-sm font-semibold text-gray-900">Checklist oficial — {answered} de {items.length} respondidos</p>

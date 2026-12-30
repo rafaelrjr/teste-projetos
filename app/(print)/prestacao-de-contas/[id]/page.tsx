@@ -314,7 +314,7 @@ export default async function PrestacaoPage({
           </p>
         )}
         {sigef?.ready && (
-          <SigefPanel projectId={project.id} initial={stage} filings={sigef.filings} answers={sigef.answers} files={sigef.files} assets={sigef.assets}
+          <SigefPanel projectId={project.id} termNumber={project.term_number ?? ''} initial={stage} filings={sigef.filings} answers={sigef.answers} files={sigef.files} assets={sigef.assets}
             system={{ parcial: systemFor('parcial'), final: systemFor('final') }} warnings={warnings} />
         )}
 

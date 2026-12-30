@@ -8,11 +8,11 @@ export type PortalGuideData = {
   label: string;
   description: string;
   missing: string[];
-  sections: { section: string; fields: { label: string; hint?: string; required?: boolean; text: string }[] }[];
+  sections: { section: string; fields: { label: string; hint?: string; required?: boolean; manual?: boolean; text: string }[] }[];
 };
 
 // Roteiro de preenchimento: mostra os campos do portal na ordem da tela e o texto pronto de cada um.
-export function PortalGuide({ portals }: { portals: PortalGuideData[] }) {
+export function PortalGuide({ portals, emptyHint = 'Preencha na aba Plano de trabalho.' }: { portals: PortalGuideData[]; emptyHint?: string }) {
   const [active, setActive] = useState(portals[0]?.key);
   const [copied, setCopied] = useState<string | null>(null);
   const p = portals.find((x) => x.key === active) ?? portals[0];
@@ -30,7 +30,7 @@ export function PortalGuide({ portals }: { portals: PortalGuideData[] }) {
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Portal" className="flex flex-wrap gap-2">
+      {portals.length > 1 && <div role="tablist" aria-label="Portal" className="flex flex-wrap gap-2">
         {portals.map((x) => (
           <button
             key={x.key}
@@ -44,7 +44,7 @@ export function PortalGuide({ portals }: { portals: PortalGuideData[] }) {
             {x.missing.length > 0 && <span className="ml-2 rounded-full bg-status-warn-50 px-1.5 py-0.5 text-xs font-semibold text-status-warn">{x.missing.length}</span>}
           </button>
         ))}
-      </div>
+      </div>}
       <p className="text-sm text-gray-500">{p.description} Confira sempre com a tela do sistema e com o edital: os portais mudam.</p>
 
       {p.missing.length > 0 && (
@@ -58,7 +58,7 @@ export function PortalGuide({ portals }: { portals: PortalGuideData[] }) {
         <div key={s.section} className="space-y-2">
           <h3 className="text-sm font-semibold text-gray-900">{s.section}</h3>
           {s.fields.map((f) => {
-            const id = `${p.key}:${f.label}`;
+            const id = `${p.key}:${s.section}:${f.label}`;
             const empty = !f.text.trim();
             return (
               <div key={f.label} className="rounded-lg border border-gray-200 bg-white p-3">
@@ -70,17 +70,17 @@ export function PortalGuide({ portals }: { portals: PortalGuideData[] }) {
                     </p>
                     {f.hint && <p className="text-xs text-gray-500">{f.hint}</p>}
                   </div>
-                  <button
+                  {!f.manual && <button
                     type="button"
                     disabled={empty}
                     onClick={() => copy(id, f.text)}
                     className="flex shrink-0 items-center gap-1 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-40"
                   >
                     {copied === id ? <Check size={12} /> : <Copy size={12} />} {copied === id ? 'Copiado' : 'Copiar'}
-                  </button>
+                  </button>}
                 </div>
-                {empty ? (
-                  <p className="mt-2 text-xs text-gray-400">Sem dados. {f.required ? 'Preencha na aba Plano de trabalho.' : 'Preencha se o edital pedir.'}</p>
+                {f.manual ? null : empty ? (
+                  <p className="mt-2 text-xs text-gray-400">Sem dados. {f.required ? emptyHint : 'Preencha se o edital pedir.'}</p>
                 ) : (
                   <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-gray-50 p-2 font-sans text-sm text-gray-800">{f.text}</pre>
                 )}

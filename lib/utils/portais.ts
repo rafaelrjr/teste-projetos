@@ -3,7 +3,8 @@ import { MONTHS } from '@/lib/utils/metas';
 
 // Roteiro de preenchimento dos portais de parcerias: a ordem e os nomes dos campos de cada
 // sistema, com o texto já montado a partir dos dados do projeto, para copiar e colar.
-// Fontes: manual do GovGestão (Projeto e Plano de Trabalho), editais FIA/FEI da SAS-SC (SIGEF)
+// SIGEF/SC (abas e campos) e GovGestão (sequência) conferidos com telas e passo a passo de uma
+// instituição usuária em dez/2026. Outras fontes: manual do GovGestão (Projeto e Plano de Trabalho), editais FIA/FEI da SAS-SC (SIGEF)
 // e tutoriais do Transferegov. Os portais mudam; confira sempre com a tela do sistema e o edital.
 
 export type PortalKey = 'govgestao' | 'sigef' | 'transferegov';
@@ -27,8 +28,12 @@ export type PortalField = {
   label: string;
   hint?: string;
   required?: boolean;
+  // Passo feito direto no portal: só a orientação, sem texto para copiar.
+  manual?: boolean;
   value: (c: PortalCtx) => string;
 };
+
+export type PortalSection = { section: string; fields: PortalField[] };
 
 const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = (v: number) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -95,52 +100,156 @@ const COMMON = {
   },
 };
 
-export const PORTAL_FIELDS: Record<PortalKey, { section: string; fields: PortalField[] }[]> = {
-  govgestao: [
-    {
-      section: 'Cadastro do projeto',
+// Valor sem "R$", pronto para colar no campo do portal.
+const plain = (v: number) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const counterpartValue = (c: PortalCtx) => Number(c.project.counterpart_value) || 0;
+
+const fixed = (label: string, text: string, extra: Partial<PortalField> = {}): PortalField => ({ label, value: () => text, ...extra });
+const manual = (label: string, hint: string): PortalField => ({ label, hint, manual: true, value: () => '' });
+
+const goals = (c: PortalCtx) => c.goals.slice().sort((a, b) => a.number - b.number);
+
+// Natureza da despesa a partir da categoria do item.
+function nature(c: PortalCtx, b: BudgetItem): 'pessoal' | 'correntes' | 'investimento' {
+  if (/pessoal|sal[aá]rio|encargo/i.test(c.categoryLabels[b.category] ?? b.category)) return 'pessoal';
+  return b.category === 'permanente' || b.category === 'obra' ? 'investimento' : 'correntes';
+}
+const NATURE_LABEL = { pessoal: 'Despesas com pessoal e encargos', correntes: 'Outras despesas correntes', investimento: 'Despesas com investimento' } as const;
+const planned = (b: BudgetItem) => Number(b.quantity_planned) * Number(b.unit_value_planned);
+
+function byMonth(c: PortalCtx) {
+  const m = new Map<string, { year: number; month: number; grantor: number; counterpart: number }>();
+  for (const d of c.disbursements) {
+    const k = `${d.year}-${String(d.month).padStart(2, '0')}`;
+    const cur = m.get(k) ?? { year: d.year, month: d.month, grantor: 0, counterpart: 0 };
+    cur.grantor += Number(d.value_grantor);
+    cur.counterpart += Number(d.value_counterpart);
+    m.set(k, cur);
+  }
+  return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => v);
+}
+
+function govgestao(c: PortalCtx): PortalSection[] {
+  const p = c.project;
+  const natures = (['pessoal', 'correntes', 'investimento'] as const)
+    .map((n) => ({ n, items: c.budgetItems.filter((b) => nature(c, b) === n) }))
+    .filter((x) => x.items.length);
+  const list = goals(c);
+  return [
+    { section: 'Antes de começar: cadastro do projeto', fields: [
+      COMMON.titulo,
+      { label: 'Vlr. Recur. Parceria', required: true, value: COMMON.valor.value },
+      { label: 'Valor dos Recursos de Contrapartida', hint: 'Só preencha se o plano usa contrapartida.', value: () => (counterpartValue(c) > 0 ? money(counterpartValue(c)) : '') },
+    ] },
+    { section: '1 a 4. Tela inicial', fields: [
+      { label: '1. Objetivo / Descrição da realidade', required: true, hint: 'Nos editais de Itajaí começa com "CATEGORIA:".', value: objectoCategoria },
+      { label: '2. Justificativa', required: true, hint: 'Indique claramente o público-alvo.', value: () => [t(p.justification), t(p.target_audience) ? `Público-alvo: ${t(p.target_audience)}` : ''].filter(Boolean).join('\n\n') },
+      { label: '3. Objetivos Gerais', required: true, value: () => t(p.general_objective) },
+      { label: '4. Objetivos Específicos', required: true, value: () => t(p.specific_objectives) },
+    ] },
+    ...(list.length ? list : [null]).map((g): PortalSection => ({
+      section: g ? `5. Ações/Metas/Monitoramento: meta ${g.number}` : '5. Ações/Metas/Monitoramento e avaliação',
+      fields: g ? [
+        fixed('Aba 1: Descrever a ação', t(g.description), { required: true }),
+        manual('Aba 1: Observações adicionais', 'Campo facultativo.'),
+        fixed('Aba 1: Data de início', dt(g.start_date), { required: true }),
+        fixed('Aba 1: Data de término', dt(g.end_date), { required: true }),
+        fixed('Aba 1: Indicador físico', t(g.physical_indicator), { required: true, hint: 'No portal é uma lista: escolha a opção mais próxima.' }),
+        fixed('Aba 1: Quantidade total', num(g.quantity_planned), { required: true }),
+        fixed('Aba 2: Descrição da execução e cumprimento da ação', t(g.execution_description), { required: true }),
+        fixed('Aba 2: Métodos de monitoramento e aferição', t(g.verification_means) || t(p.monitoring_methods), { required: true }),
+      ] : [fixed('Metas', '', { required: true })],
+    })),
+    { section: '6. Demais informações', fields: [{ label: 'Demais Informações Pertinentes', value: () => t(p.other_information) }] },
+    ...natures.map(({ n, items }): PortalSection => ({
+      section: `7. Plano de aplicação: ${NATURE_LABEL[n]}`,
       fields: [
-        COMMON.titulo,
-        { label: 'Vlr. Recur. Parceria', required: true, value: COMMON.valor.value },
-        { label: 'Valor dos Recursos de Contrapartida', hint: 'Só preencha se o plano usa contrapartida. Nos editais de Itaja\u00ed o campo "Recursos Próprios" fica em branco.', value: (c) => (Number(c.project.counterpart_value) > 0 ? money(Number(c.project.counterpart_value)) : '') },
+        fixed('Natureza da despesa', NATURE_LABEL[n], { hint: 'Sugerida pela categoria dos itens: confira.' }),
+        fixed('Valor total (concedente)', plain(items.reduce((s, b) => s + planned(b), 0)), { required: true, hint: counterpartValue(c) > 0 ? 'Se parte destes itens for contrapartida, separe o valor.' : undefined }),
+        fixed('Itens da despesa', itemsText({ ...c, budgetItems: items }), { required: true }),
       ],
-    },
-    {
-      section: 'Plano de trabalho',
-      fields: [
-        { label: 'Objeto do Projeto / Descrição da Realidade', required: true, hint: 'Nos editais de Itaja\u00ed começa com "CATEGORIA:".', value: objectoCategoria },
-        { label: 'Justificativa', required: true, hint: 'Indique claramente o público-alvo.', value: (c) => [t(c.project.justification), t(c.project.target_audience) ? `Público-alvo: ${t(c.project.target_audience)}` : ''].filter(Boolean).join('\n\n') },
-        { label: 'Objetivos Gerais', required: true, value: (c) => t(c.project.general_objective) },
-        { label: 'Objetivos Específicos', required: true, value: (c) => t(c.project.specific_objectives) },
-        { label: 'Metas (Dados da Meta)', required: true, hint: 'Número, descrição, indicador físico, quantidade total, início e término.', value: goalsText },
-        { label: 'Execução e Monitoramento da meta', required: true, hint: 'Descrição da execução e dos métodos de monitoramento e aferição.', value: monitoringText },
-        { label: 'Demais Informações Pertinentes', value: (c) => t(c.project.other_information) },
-        { label: 'Cronograma de Desembolso', hint: 'Ano, mês, valor do convênio e valor de contrapartida. O total não pode passar do valor do projeto.', value: disbursementText },
-        { label: 'Plano de Aplicação (por natureza da despesa)', required: true, hint: 'Preencha "Concedente"; "Convenente" fica em branco se não há contrapartida.', value: applicationText },
-        { label: 'Plano de Aplicação: Itens de Despesa', hint: 'Só quando o edital exige o detalhamento por item.', value: itemsText },
-      ],
-    },
-  ],
-  sigef: [
-    {
-      section: 'Proposta / plano de trabalho',
-      fields: [
-        { label: 'Objeto e finalidade', required: true, value: objectoCategoria },
-        { label: 'Realidade a modificar (justificativa)', required: true, hint: 'Mostre a ligação entre a realidade, o projeto e as metas.', value: (c) => t(c.project.justification) },
-        { label: 'Público-alvo', required: true, value: (c) => [t(c.project.target_audience), c.project.beneficiaries_planned ? `Beneficiários previstos: ${num(c.project.beneficiaries_planned)}` : ''].filter(Boolean).join('\n') },
-        { label: 'Local / região de execução', required: true, value: (c) => t(c.project.execution_location) },
-        { label: 'Metas (forma, período, parâmetros de aferição, etapas e custos)', required: true, value: (c) => [goalsText(c), monitoringText(c)].filter(Boolean).join('\n\n') },
-        { label: 'Resultados esperados e benefícios sociais e/ou econômicos', required: true, value: (c) => t(c.project.expected_results) },
-        { label: 'Orçamento: valor total, repasse solicitado e demais recursos', required: true, value: (c) => `Repasse solicitado: ${money(Number(c.project.approved_value))}\nContrapartida: ${money(Number(c.project.counterpart_value))}\nValor total: ${money(Number(c.project.approved_value) + Number(c.project.counterpart_value))}\n\n${applicationText(c)}` },
-        { label: 'Itens e custos (memória de cálculo)', hint: 'Anexe também a pesquisa de preços.', value: itemsText },
-        COMMON.contrapartida,
-        { label: 'Cronograma financeiro', required: true, value: disbursementText },
-        { label: 'Capacidade técnica e operacional', required: true, hint: 'Relatório de atividades dos últimos 36 meses, estrutura e pessoal.', value: (c) => t(c.project.technical_capacity) },
-        { label: 'Demais informações (previsão de receitas, doação de bens, CMDCA)', value: (c) => t(c.project.other_information) },
-      ],
-    },
-  ],
-  transferegov: [
+    })),
+    ...(natures.length ? [] : [{ section: '7. Plano de aplicação', fields: [fixed('Natureza e itens da despesa', '', { required: true })] }]),
+    { section: '8. Cronograma de desembolso', fields: byMonth(c).length
+      ? byMonth(c).map((d) => fixed(`${MONTHS[d.month - 1]}/${d.year}`, plain(d.grantor), { hint: `Ano ${d.year}, mês ${MONTHS[d.month - 1]}.${d.counterpart ? ` Contrapartida: ${plain(d.counterpart)}.` : ''}` }))
+      : [fixed('Ano, mês e valor do repasse', '')] },
+    { section: '9 a 13. Para finalizar', fields: [
+      manual('9. Plano de trabalho', 'O portal gera sozinho com o que foi preenchido. Confira.'),
+      manual('10. Ofício ao concedente', 'O portal gera sozinho.'),
+      manual('11. Assinaturas adicionais', 'Solicite pelo próprio portal.'),
+      manual('12. Documentos', 'Anexe e confira.'),
+      manual('13. Finalizar', 'Finalize e encaminhe para avaliação.'),
+    ] },
+  ];
+}
+
+function sigef(c: PortalCtx): PortalSection[] {
+  const p = c.project;
+  const list = goals(c);
+  const months = byMonth(c);
+  const cp = counterpartValue(c);
+  const capital = c.budgetItems.filter((b) => nature(c, b) === 'investimento').reduce((s, b) => s + planned(b), 0);
+  const current = c.budgetItems.reduce((s, b) => s + planned(b), 0) - capital;
+  return [
+    { section: 'Aba Identificação', fields: [
+      manual('Programa Transferência', 'Busque pela lupa o programa do edital ou da emenda.'),
+      manual('Agência Banco do Brasil (com DV)', 'Agência da conta do projeto.'),
+      fixed('Data Início Execução', dt(p.start_date), { required: true }),
+      fixed('Data Término Execução', dt(p.end_date), { required: true }),
+      manual('Data Início e Término do Evento', 'Só quando o projeto é um evento.'),
+    ] },
+    { section: 'Aba Descrição', fields: [
+      COMMON.titulo,
+      { label: 'Objeto/Finalidade', required: true, value: objectoCategoria },
+      { label: 'Objetivo/Resultados Esperados', required: true, value: () => [t(p.general_objective), t(p.specific_objectives), t(p.expected_results)].filter(Boolean).join('\n\n') },
+      { label: 'Descrição da Realidade', required: true, value: () => t(p.justification) },
+      { label: 'Público Alvo', required: true, value: () => [t(p.target_audience), p.beneficiaries_planned ? `Beneficiários previstos: ${num(p.beneficiaries_planned)}` : ''].filter(Boolean).join('\n') },
+      { label: 'Capacidade Técnica', value: () => t(p.technical_capacity) },
+      { label: 'Local/Região Execução', required: true, value: () => t(p.execution_location) },
+    ] },
+    { section: 'Aba Interveniente', fields: [manual('Interveniente (CNPJ e nome)', 'Só se houver outra entidade participando.')] },
+    { section: 'Aba Recursos', fields: [
+      fixed('Valor Global', plain(Number(p.approved_value) + cp), { required: true }),
+      fixed('Valor Repasse', plain(Number(p.approved_value)), { required: true }),
+      fixed('Valor Contrapartida', plain(cp)),
+      fixed('Valor Contrapartida Financeira / Bens e Serviços', cp > 0 ? t(p.counterpart_description) : '0,00', { hint: `Os dois são obrigatórios. ${cp > 0 ? `Divida os ${plain(cp)} entre dinheiro e bens/serviços.` : 'Sem contrapartida, informe zero nos dois.'}` }),
+      manual('Demais Recursos', 'Outros parceiros que ajudam a pagar: nome, identificação, tipo e valor.'),
+    ] },
+    ...(list.length ? list : [null]).map((g): PortalSection => ({
+      section: g ? `Aba Metas: meta ${g.number}` : 'Aba Metas',
+      fields: g ? [
+        fixed('Descrição', t(g.description), { required: true }),
+        fixed('Data Início', dt(g.start_date), { required: true }),
+        fixed('Data Fim', dt(g.end_date), { required: true }),
+        fixed('Forma de Execução', t(g.execution_description)),
+        fixed('Parâmetros de Aferição', [t(g.verification_means), t(g.physical_indicator) ? `Indicador: ${t(g.physical_indicator)} — ${num(g.quantity_planned)}${g.unit ? ` ${g.unit}` : ''}` : ''].filter(Boolean).join('\n')),
+        manual('Etapas', 'Obrigatório no SIGEF: inclua pelo menos uma etapa (botão +).'),
+      ] : [fixed('Metas', '', { required: true })],
+    })),
+    ...(c.budgetItems.length ? c.budgetItems : [null]).map((b, i): PortalSection => ({
+      section: b ? `Aba Despesas: item ${i + 1} de ${c.budgetItems.length}` : 'Aba Despesas',
+      fields: b ? [
+        fixed('Material/Serviço/Obra', b.item_name, { required: true }),
+        manual('Classificação Orçamentária, Tipo Despesa e Recurso', `Escolha nas listas do SIGEF. Categoria deste item: ${c.categoryLabels[b.category] ?? b.category}.`),
+        fixed('Unidade Medida', t(b.unit), { required: true }),
+        fixed('Quantidade', num(b.quantity_planned), { required: true }),
+        fixed('Valor Unitário', plain(Number(b.unit_value_planned)), { required: true, hint: `Valor total do item: ${plain(planned(b))}.` }),
+      ] : [fixed('Itens do orçamento', '', { required: true })],
+    })),
+    { section: 'Aba Doação', fields: [manual('Beneficiados', 'Só quando o projeto doa bens a pessoas.')] },
+    { section: 'Aba Cronograma', fields: [
+      manual('Despesa e Ano', `Lance um quadro por tipo de despesa e por ano. No orçamento: correntes ${plain(current)} e capital ${plain(capital)}.`),
+      ...(months.length
+        ? months.map((d) => fixed(`${MONTHS[d.month - 1]}/${d.year} — Repasse`, plain(d.grantor), { hint: d.counterpart ? `Contrapartida Financeira: ${plain(d.counterpart)}.` : undefined }))
+        : [fixed('Repasse por mês', '', { required: true })]),
+    ] },
+    { section: 'Aba Observações', fields: [{ label: 'Observação', value: () => t(p.other_information) }] },
+    { section: 'Aba Documentos', fields: [manual('Anexos', 'Anexe os documentos que o edital pede e salve a proposta.')] },
+  ];
+}
+
+function transferegov(): PortalSection[] {
+  return [
     {
       section: 'Proposta e plano de trabalho',
       fields: [
@@ -168,12 +277,15 @@ export const PORTAL_FIELDS: Record<PortalKey, { section: string; fields: PortalF
         { label: 'Plano de aplicação por natureza', value: applicationText },
       ],
     },
-  ],
-};
+  ];
+}
+
+const BUILD: Record<PortalKey, (c: PortalCtx) => PortalSection[]> = { govgestao, sigef, transferegov };
+
+export const portalSections = (portal: PortalKey, ctx: PortalCtx) => BUILD[portal](ctx);
 
 export function portalFieldStatus(portal: PortalKey, ctx: PortalCtx) {
-  const rows = PORTAL_FIELDS[portal].flatMap((s) => s.fields);
-  const required = rows.filter((f) => f.required);
-  const missing = required.filter((f) => !f.value(ctx).trim());
-  return { total: required.length, missing: missing.map((f) => f.label) };
+  const required = portalSections(portal, ctx).flatMap((s) => s.fields.filter((f) => f.required).map((f) => ({ f, s: s.section })));
+  const missing = required.filter(({ f }) => !f.value(ctx).trim()).map(({ f, s }) => (/meta \d|item \d/.test(s) ? `${f.label} (${s.replace(/^.*?: /, '')})` : f.label));
+  return { total: required.length, missing };
 }

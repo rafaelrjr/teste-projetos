@@ -35,7 +35,7 @@ import { PlanForm } from '@/components/projetos/plan-form';
 import { GoalsSection } from '@/components/projetos/goals-section';
 import { DisbursementSection } from '@/components/projetos/disbursement-section';
 import { PortalGuide, type PortalGuideData } from '@/components/projetos/portal-guide';
-import { PORTALS, PORTAL_FIELDS, portalFieldStatus, type PortalKey, type PortalCtx } from '@/lib/utils/portais';
+import { PORTALS, portalSections, portalFieldStatus, type PortalKey, type PortalCtx } from '@/lib/utils/portais';
 import { goalPercent } from '@/lib/utils/metas';
 import { summarizeFinance, percentOf } from '@/lib/utils/financeiro';
 import { visibleSections } from '@/lib/public-page/sections';
@@ -124,9 +124,9 @@ export default async function ProjetoDetalhePage({
     label: PORTALS[k].label,
     description: PORTALS[k].description,
     missing: portalFieldStatus(k, portalCtx).missing,
-    sections: PORTAL_FIELDS[k].map((sec) => ({
+    sections: portalSections(k, portalCtx).map((sec) => ({
       section: sec.section,
-      fields: sec.fields.map((f) => ({ label: f.label, hint: f.hint, required: f.required, text: f.value(portalCtx) })),
+      fields: sec.fields.map((f) => ({ label: f.label, hint: f.hint, required: f.required, manual: f.manual, text: f.value(portalCtx) })),
     })),
   }));
   const goalsDone = goals.filter((g) => g.status === 'cumprida' || g.status === 'superada').length;
