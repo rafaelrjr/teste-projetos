@@ -12,7 +12,12 @@ export type PortalGuideData = {
 };
 
 // Roteiro de preenchimento: mostra os campos do portal na ordem da tela e o texto pronto de cada um.
-export function PortalGuide({ portals, emptyHint = 'Preencha na aba Plano de trabalho.' }: { portals: PortalGuideData[]; emptyHint?: string }) {
+export function PortalGuide({ portals, emptyHint = 'Preencha na aba Plano de trabalho.', extras = {} }: {
+  portals: PortalGuideData[];
+  emptyHint?: string;
+  // Conteúdo que só aparece quando o portal está selecionado.
+  extras?: Record<string, React.ReactNode>;
+}) {
   const [active, setActive] = useState(portals[0]?.key);
   const [copied, setCopied] = useState<string | null>(null);
   const p = portals.find((x) => x.key === active) ?? portals[0];
@@ -46,6 +51,9 @@ export function PortalGuide({ portals, emptyHint = 'Preencha na aba Plano de tra
         ))}
       </div>}
       <p className="text-sm text-gray-500">{p.description} Confira sempre com a tela do sistema e com o edital: os portais mudam.</p>
+
+      {/* fica montado ao trocar de portal, para não perder o que foi digitado */}
+      {Object.entries(extras).map(([key, node]) => <div key={key} hidden={key !== p.key}>{node}</div>)}
 
       {p.missing.length > 0 && (
         <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

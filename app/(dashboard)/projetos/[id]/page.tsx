@@ -315,15 +315,21 @@ export default async function ProjetoDetalhePage({
             <PlanForm project={project as unknown as Project} readOnly={!canEdit} />
           </Section>
 
-          {sigefExtras && (
-            <Section title="Campos do SIGEF" description="Só para propostas no SIGEF/SC: divisão da contrapartida, tipo e recurso de cada item e etapas das metas.">
-              <SigefExtrasForm projectId={project.id} data={sigefExtras} canEdit={canEdit} />
-            </Section>
-          )}
-
           {canPortalGuide ? (
             <Section title="Roteiro para os portais" description="Os campos de cada sistema, na ordem da tela, com o texto pronto para copiar e colar.">
-              <PortalGuide portals={portalGuides} />
+              <PortalGuide
+                portals={portalGuides}
+                extras={sigefExtras ? {
+                  sigef: (
+                    <details className="rounded-lg border border-brand/30 bg-gray-50 p-3">
+                      <summary className="cursor-pointer text-sm font-semibold text-gray-900">Campos do SIGEF: contrapartida, itens e etapas das metas</summary>
+                      <div className="mt-3">
+                        <SigefExtrasForm projectId={project.id} data={sigefExtras} canEdit={canEdit} />
+                      </div>
+                    </details>
+                  ),
+                } : undefined}
+              />
             </Section>
           ) : (
             <p className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-3 text-sm text-gray-600">O roteiro para os portais (texto pronto para copiar e colar) faz parte do plano Profissional. <Link href="/configuracoes#plano" className="font-medium text-brand underline">Ver planos</Link></p>
