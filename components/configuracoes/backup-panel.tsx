@@ -32,6 +32,8 @@ const RESTORE_ORDER = [
   'projects',
   'project_documents',
   'project_requirements',
+  'project_goals',
+  'project_disbursements',
   'budget_items',
   'invoices',
   'invoice_items',
@@ -203,7 +205,7 @@ export function BackupPanel({
     for (const table of RESTORE_ORDER) {
       const entry = zip.file(`data/${table}.json`);
       // Backups feitos antes das listas cadastráveis não têm este arquivo — tudo bem.
-      if (!entry && table === 'vocabulary_items') continue;
+      if (!entry && ['vocabulary_items', 'project_goals', 'project_disbursements'].includes(table)) continue;
       if (!entry) return 'Este .zip não parece ser um backup deste sistema (faltam dados). Nada foi alterado.';
       try {
         tables.push([table, JSON.parse(await entry.async('string'))]);
